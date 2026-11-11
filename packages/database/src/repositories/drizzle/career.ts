@@ -1,6 +1,13 @@
 import { and, asc, desc, eq, sql } from "drizzle-orm";
 import type { Database } from "../../drizzle";
-import { certifications, educations, experiences, projects, skills } from "../../schema";
+import {
+  achievements,
+  certifications,
+  educations,
+  experiences,
+  projects,
+  skills,
+} from "../../schema";
 
 export type ExperienceInsert = typeof experiences.$inferInsert;
 export type ExperienceUpdate = Partial<
@@ -278,5 +285,61 @@ export async function deleteCertification(
     .delete(certifications)
     .where(and(eq(certifications.workspaceId, workspaceId), eq(certifications.id, id)))
     .returning({ id: certifications.id });
+  return rows.length > 0;
+}
+
+// -------------------------------------------------------------- achievements
+
+export type AchievementInsert = typeof achievements.$inferInsert;
+export type AchievementUpdate = Partial<
+  Omit<AchievementInsert, "id" | "workspaceId" | "careerProfileId" | "createdAt" | "updatedAt">
+>;
+
+export async function listAchievements(db: Database, workspaceId: string) {
+  return db
+    .select()
+    .from(achievements)
+    .where(eq(achievements.workspaceId, workspaceId))
+    .orderBy(desc(achievements.resumeApproved), desc(achievements.createdAt));
+}
+
+export async function getAchievement(db: Database, workspaceId: string, id: string) {
+  const rows = await db
+    .select()
+    .from(achievements)
+    .where(and(eq(achievements.workspaceId, workspaceId), eq(achievements.id, id)))
+    .limit(1);
+  return rows[0] ?? null;
+}
+
+export async function createAchievement(db: Database, values: AchievementInsert) {
+  const rows = await db.insert(achievements).values(values).returning();
+  return rows[0] ?? null;
+}
+
+export async function updateAchievement(
+  db: Database,
+  workspaceId: string,
+  id: string,
+  patch: AchievementUpdate,
+) {
+  if (Object.keys(patch).length === 0) return null;
+  const rows = await db
+    .update(achievements)
+    .set(patch)
+    .where(and(eq(achievements.workspaceId, workspaceId), eq(achievements.id, id)))
+    .returning();
+  return rows[0] ?? null;
+}
+
+export async function deleteAchievement(
+  db: Database,
+  workspaceId: string,
+  id: string,
+): Promise<boolean> {
+  const rows = await db
+    .delete(achievements)
+    .where(and(eq(achievements.workspaceId, workspaceId), eq(achievements.id, id)))
+    .returning({ id: achievements.id });
   return rows.length > 0;
 }

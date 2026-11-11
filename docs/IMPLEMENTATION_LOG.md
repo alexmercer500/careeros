@@ -5,6 +5,89 @@ after any notable change, per Part 13 of the master specification.
 
 ---
 
+## 2026-11-11 — Phase 2, Stage P2.3: Achievements and the verification workflow
+
+**Status:** Complete — stopped for review. P2.4 not started.
+
+### Files created
+
+| File | Purpose |
+|---|---|
+| `apps/api/src/services/achievements.ts` | Approval workflow orchestration |
+| `apps/api/src/routes/achievements.ts` | CRUD under `/api/v1/achievements` |
+| `tests/api/achievements.test.ts` | 13 integration tests |
+
+### Files modified
+
+`packages/validation/src/career.ts` (achievement schemas), `packages/core/src/career/rules.ts`
+(`achievementApprovalIssue`, `achievementVerificationIssue`), `packages/core/src/career/
+rules.test.ts` (7 new cases), `packages/database/src/repositories/drizzle/career.ts`,
+`apps/api/src/app.ts`.
+
+### The workflow as implemented
+
+```
+needs_evidence ──confirm──▶ user_confirmed ──verify──▶ verified
+       │                         │                        │
+       └──────────excluded◀──────┴────────────────────────┘
+```
+
+Approval for resume (`resumeApproved`) is a separate, stronger gate:
+
+1. The achievement must be `user_confirmed` or `verified`. `needs_evidence` and `excluded` are
+   refused with a field-level 400 on `resumeApproved`.
+2. If it carries a metric, it must have evidence — an evidence URL or a note. The error points at
+   `evidenceNote`.
+3. Approval metadata is **server-owned**. The client sends only the boolean; `approvedBy` is taken
+   from the authenticated session and `approvedAt` from the server clock. Neither can be forged.
+4. Removing approval clears both metadata fields.
+5. Moving an approved achievement back to `needs_evidence`/`excluded` requires removing approval in
+   the same request. This mirrors `achievements_approval_chk`.
+
+Both core rules duplicate the existing SQL CHECK constraints deliberately: the database remains the
+backstop, the API produces the readable error first.
+
+### Database changes
+
+**None.** `achievements_approval_chk` and `achievements_metric_chk` already existed from Stage 3.
+
+### Tests executed
+
+```
+✓ tests/api/achievements.test.ts (13)
+Test Files  11 passed (11)
+     Tests  121 passed (121)
+```
+
+`pnpm typecheck` 0 errors · `pnpm lint` clean · `pnpm build` successful.
+
+Coverage includes: unverified approval blocked, excluded approval blocked, successful approval with
+server-set metadata, metric-without-evidence blocked then allowed after a note, approval removal
+clearing metadata, un-verify refused while approved, un-verify allowed when combined with removal,
+invalid evidence URL, cross-workspace experience link (409), approved-first ordering, tenant
+isolation on read/patch/delete.
+
+### Findings
+
+1. The same `numeric` widening issue as P2.2 appeared: spreading a parsed patch made
+   `metricValue` a `number` where the column expects a string. Destructuring first fixes it; this is
+   the second occurrence, so it is worth remembering for the remaining numeric fields.
+2. Approval has to check the **merged** state (patch over current), not just the patch — otherwise
+   editing the metric of an already-approved achievement could slip past the evidence rule.
+
+### Known issues
+
+- Approval state can still be changed by a direct SQL write as `careeros_owner`; application-level
+  enforcement is the API, database CHECKs are the backstop. No audit-log entry is written yet for
+  approvals (that belongs with the Phase 4 approval architecture).
+- No UI yet (P2.4).
+
+### Recommended next milestone
+
+P2.4 — the sectioned `My Career` UI over these five collections plus the verification badges.
+
+---
+
 ## 2026-11-11 — Phase 2, Stage P2.2: Skills, education and certifications
 
 **Status:** Complete — stopped for review. P2.3 not started.

@@ -9,6 +9,8 @@ export {
 export { profileCompleteness } from "./profile/completeness";
 export type { ProfileCompleteness, ProfileFacts } from "./profile/completeness";
 export {
+  achievementApprovalIssue,
+  achievementVerificationIssue,
   canTransitionVerification,
   validateCertificationDates,
   validateEducationDates,
@@ -16,4 +18,4 @@ export {
   validateProjectDates,
   verificationTransitionIssue,
 } from "./career/rules";
-export type { RuleIssue, VerificationStatus } from "./career/rules";
+export type { AchievementApprovalInput, RuleIssue, VerificationStatus } from "./career/rules";

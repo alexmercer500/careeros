@@ -89,3 +89,61 @@ export function verificationTransitionIssue(
     message: `Cannot move verification from "${from}" to "${to}"`,
   };
 }
+
+export interface AchievementApprovalInput {
+  verification: VerificationStatus;
+  metricValue: number | null;
+  evidenceUrl: string | null;
+  evidenceNote: string | null;
+}
+
+/**
+ * Mirrors the `achievements_approval_chk` and `achievements_metric_chk` database
+ * constraints: an unverified, excluded, or evidence-free metric can never be
+ * approved for a resume.
+ */
+export function achievementApprovalIssue(
+  input: AchievementApprovalInput,
+): RuleIssue | null {
+  if (input.verification === "needs_evidence") {
+    return {
+      field: "resumeApproved",
+      message: "Verify the achievement before approving it for a resume",
+    };
+  }
+
+  if (input.verification === "excluded") {
+    return {
+      field: "resumeApproved",
+      message: "An excluded achievement cannot be approved for a resume",
+    };
+  }
+
+  if (input.metricValue !== null && !input.evidenceUrl && !input.evidenceNote) {
+    return {
+      field: "evidenceNote",
+      message: "An achievement with a metric needs evidence before it can be approved",
+    };
+  }
+
+  return null;
+}
+
+/**
+ * Approval is only valid while the fact is verified. Moving an approved
+ * achievement back to `needs_evidence`/`excluded` requires removing approval
+ * first, which matches the database CHECK.
+ */
+export function achievementVerificationIssue(
+  current: { verification: VerificationStatus; resumeApproved: boolean },
+  next: VerificationStatus,
+): RuleIssue | null {
+  if (current.resumeApproved && (next === "needs_evidence" || next === "excluded")) {
+    return {
+      field: "verification",
+      message: `Remove resume approval before moving this achievement to "${next}"`,
+    };
+  }
+
+  return verificationTransitionIssue(current.verification, next);
+}

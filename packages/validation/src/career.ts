@@ -225,3 +225,40 @@ export type EducationCreateInput = z.infer<typeof educationCreateSchema>;
 export type EducationUpdateInput = z.infer<typeof educationUpdateSchema>;
 export type CertificationCreateInput = z.infer<typeof certificationCreateSchema>;
 export type CertificationUpdateInput = z.infer<typeof certificationUpdateSchema>;
+
+// ------------------------------------------------------------ achievements
+
+const metricValueSchema = z.number().min(0).max(9_999_999_999.99).nullable();
+
+export const achievementCreateSchema = z
+  .object({
+    description: z.string().trim().min(1).max(4000),
+    metricValue: metricValueSchema.default(null),
+    metricUnit: optionalText(40).default(null),
+    metricContext: optionalText(200).default(null),
+    evidenceUrl: optionalHttpUrl.nullable().default(null),
+    evidenceNote: optionalText(2000).default(null),
+    experienceId: z.string().uuid().nullable().default(null),
+    projectId: z.string().uuid().nullable().default(null),
+    verification: verificationSchema.default("needs_evidence"),
+  })
+  .strict();
+
+export const achievementUpdateSchema = z
+  .object({
+    description: z.string().trim().min(1).max(4000),
+    metricValue: metricValueSchema,
+    metricUnit: optionalText(40),
+    metricContext: optionalText(200),
+    evidenceUrl: optionalHttpUrl.nullable(),
+    evidenceNote: optionalText(2000),
+    experienceId: z.string().uuid().nullable(),
+    projectId: z.string().uuid().nullable(),
+    verification: verificationSchema,
+    resumeApproved: z.boolean(),
+  })
+  .partial()
+  .strict();
+
+export type AchievementCreateInput = z.infer<typeof achievementCreateSchema>;
+export type AchievementUpdateInput = z.infer<typeof achievementUpdateSchema>;

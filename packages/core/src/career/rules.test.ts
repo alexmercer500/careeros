@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
+  achievementApprovalIssue,
+  achievementVerificationIssue,
   canTransitionVerification,
   validateCertificationDates,
   validateEducationDates,
@@ -72,6 +74,71 @@ describe("validateCertificationDates", () => {
       field: "expiresOn",
       message: "Expiry must be on or after the issue date",
     });
+  });
+});
+
+describe("achievement approval rules", () => {
+  const base = {
+    verification: "user_confirmed" as const,
+    metricValue: null,
+    evidenceUrl: null,
+    evidenceNote: null,
+  };
+
+  it("allows approving a confirmed achievement without a metric", () => {
+    expect(achievementApprovalIssue(base)).toBeNull();
+  });
+
+  it("blocks approval while evidence is still needed", () => {
+    expect(achievementApprovalIssue({ ...base, verification: "needs_evidence" })).toEqual({
+      field: "resumeApproved",
+      message: "Verify the achievement before approving it for a resume",
+    });
+  });
+
+  it("blocks approval of an excluded achievement", () => {
+    expect(achievementApprovalIssue({ ...base, verification: "excluded" })).not.toBeNull();
+  });
+
+  it("blocks approval of a metric with no evidence", () => {
+    expect(achievementApprovalIssue({ ...base, metricValue: 40 })).toEqual({
+      field: "evidenceNote",
+      message: "An achievement with a metric needs evidence before it can be approved",
+    });
+  });
+
+  it("accepts a metric backed by a note or a URL", () => {
+    expect(
+      achievementApprovalIssue({ ...base, metricValue: 40, evidenceNote: "Manager review" }),
+    ).toBeNull();
+    expect(
+      achievementApprovalIssue({
+        ...base,
+        metricValue: 40,
+        evidenceUrl: "https://example.com/proof",
+      }),
+    ).toBeNull();
+  });
+
+  it("refuses to un-verify an approved achievement without removing approval", () => {
+    expect(
+      achievementVerificationIssue(
+        { verification: "verified", resumeApproved: true },
+        "needs_evidence",
+      ),
+    ).toEqual({
+      field: "verification",
+      message: 'Remove resume approval before moving this achievement to "needs_evidence"',
+    });
+  });
+
+  it("allows the same move once approval is removed", () => {
+    expect(
+      achievementVerificationIssue(
+        { verification: "verified", resumeApproved: false },
+        "excluded",
+      ),
+    ).toBeNull();
   });
 });
 

@@ -8,6 +8,7 @@ import { createAuth } from "./auth";
 import type { AppConfig } from "./config/env";
 import { FileMailbox } from "./email/mailbox";
 import { ApiError } from "./errors";
+import { registerAchievementRoutes } from "./routes/achievements";
 import { registerAuthRoutes } from "./routes/auth";
 import { registerCertificationRoutes } from "./routes/certifications";
 import { registerEducationRoutes } from "./routes/educations";
@@ -75,6 +76,7 @@ export async function buildApp(config: AppConfig): Promise<AppHandle> {
   registerSkillRoutes(app, pool, auth);
   registerEducationRoutes(app, pool, auth);
   registerCertificationRoutes(app, pool, auth);
+  registerAchievementRoutes(app, pool, auth);
 
   app.setNotFoundHandler(async (request, reply) => {
     return reply.status(404).send({
