@@ -1,10 +1,37 @@
 /**
- * Prints the applied schema, RLS status, policy counts, and triggers.
- * Usage: node --env-file=.env.local scripts/db-inspect.mjs
+ * Prints the applied schema, RLS status, policy counts, triggers and enum count
+ * for the local CareerOS database.
+ *
+ * Usage: node scripts/db-inspect.mjs    (reads credentials from .env)
  */
+import { existsSync, readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { Client } from "pg";
 
-const client = new Client({ connectionString: process.env.DATABASE_URL });
+const ENV_PATH = resolve(process.cwd(), ".env");
+if (!existsSync(ENV_PATH)) {
+  console.error("Missing .env. Run `pnpm pg:up` first.");
+  process.exit(1);
+}
+
+const env = {};
+for (const line of readFileSync(ENV_PATH, "utf8").split(/\r?\n/)) {
+  const match = /^([A-Z0-9_]+)=(.*)$/.exec(line.trim());
+  if (match) {
+    const key = match[1];
+    const value = match[2];
+    if (key !== undefined && value !== undefined) env[key] = value;
+  }
+}
+
+const client = new Client({
+  host: "127.0.0.1",
+  port: Number(env.CAREEROS_PG_PORT ?? 5432),
+  user: "careeros_owner",
+  password: env.CAREEROS_OWNER_PASSWORD,
+  database: process.env.CAREEROS_DB_NAME ?? "careeros",
+});
+
 await client.connect();
 
 const tables = await client.query(`
@@ -30,17 +57,29 @@ const triggers = await client.query(`
   order by event_object_table, trigger_name
 `);
 
-console.log("TABLES");
+const enums = await client.query(`
+  select count(*)::int as n
+  from pg_type t join pg_namespace n on n.oid = t.typnamespace
+  where n.nspname = 'public' and t.typtype = 'e'
+`);
+
+const policyTotal = policies.rows.reduce((sum, row) => sum + row.policy_count, 0);
+
+console.log(`TABLES (${tables.rowCount})`);
 for (const row of tables.rows) {
-  console.log(`  ${row.table_name.padEnd(22)} rls=${row.rls_enabled}`);
+  console.log(`  ${row.table_name.padEnd(32)} rls=${row.rls_enabled}`);
 }
-console.log("POLICIES");
+
+console.log(`\nPOLICIES (${policyTotal} across ${policies.rowCount} tables)`);
 for (const row of policies.rows) {
-  console.log(`  ${row.tablename.padEnd(22)} ${row.policy_count}`);
+  console.log(`  ${row.tablename.padEnd(32)} ${row.policy_count}`);
 }
-console.log("TRIGGERS");
+
+console.log(`\nTRIGGERS (${triggers.rowCount})`);
 for (const row of triggers.rows) {
-  console.log(`  ${row.table_name.padEnd(22)} ${row.trigger_name}`);
+  console.log(`  ${row.table_name.padEnd(32)} ${row.trigger_name}`);
 }
+
+console.log(`\nENUMS ${enums.rows[0].n}`);
 
 await client.end();
