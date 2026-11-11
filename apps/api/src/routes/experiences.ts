@@ -1,6 +1,5 @@
 import type { FastifyInstance } from "fastify";
 import type { Pool } from "pg";
-import { z } from "zod";
 import type { Auth } from "../auth";
 import { ApiError } from "../errors";
 import {
@@ -10,14 +9,7 @@ import {
   updateExperienceRecord,
 } from "../services/career-records";
 import { resolveContext } from "../services/context";
-
-const idSchema = z.string().uuid();
-
-function parseId(raw: string): string {
-  const parsed = idSchema.safeParse(raw);
-  if (!parsed.success) throw ApiError.notFound("Experience not found");
-  return parsed.data;
-}
+import { parseUuid } from "./params";
 
 export function registerExperienceRoutes(
   app: FastifyInstance,
@@ -42,7 +34,7 @@ export function registerExperienceRoutes(
     const experience = await updateExperienceRecord(
       pool,
       context,
-      parseId(id),
+      parseUuid(id, "Experience not found"),
       request.body ?? {},
     );
     if (!experience) throw ApiError.notFound("Experience not found");
@@ -52,7 +44,11 @@ export function registerExperienceRoutes(
   app.delete("/api/v1/experiences/:id", async (request, reply) => {
     const context = await resolveContext(pool, auth, request.headers);
     const { id } = request.params as { id: string };
-    const deleted = await deleteExperienceRecord(pool, context, parseId(id));
+    const deleted = await deleteExperienceRecord(
+      pool,
+      context,
+      parseUuid(id, "Experience not found"),
+    );
     if (!deleted) throw ApiError.notFound("Experience not found");
     return reply.status(204).send();
   });

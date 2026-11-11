@@ -5,6 +5,71 @@ after any notable change, per Part 13 of the master specification.
 
 ---
 
+## 2026-11-11 — Phase 2, Stage P2.2: Skills, education and certifications
+
+**Status:** Complete — stopped for review. P2.3 not started.
+
+### Files created
+
+| File | Purpose |
+|---|---|
+| `apps/api/src/services/career-details.ts` | Orchestration for skills, education and certifications |
+| `apps/api/src/routes/skills.ts`, `routes/educations.ts`, `routes/certifications.ts` | CRUD under `/api/v1` |
+| `apps/api/src/routes/params.ts` | Shared UUID param parser (invalid id → 404) |
+| `tests/api/career-details.test.ts` | 10 integration tests |
+
+### Files modified
+
+`packages/validation/src/career.ts` (six new schemas), `packages/core/src/career/rules.ts`
+(`validateEducationDates`, `validateCertificationDates`), their test file, `packages/database/src/
+repositories/drizzle/career.ts` (CRUD for three entities), `apps/api/src/app.ts`,
+`apps/api/src/routes/{experiences,projects}.ts` (now use the shared param parser).
+
+### Features implemented
+
+- **Skills:** name, category, proficiency 1–5, years of experience, last used, priority flag,
+  verification. Case-insensitive duplicate names are rejected by the database index and surfaced as
+  a friendly `409 duplicate_record`; priority skills sort first.
+- **Education:** institution, degree, field of study, dates, grade, verification.
+- **Certifications:** name, issuer, issue and expiry dates, credential URL and id, verification.
+- All three enforce the verification state machine on update.
+- Numeric columns are returned as numbers (`yearsExperience: 4.5`), not PG strings.
+- Invalid UUID path params return 404 rather than a validation error, so existence is never leaked.
+
+### Database changes
+
+**None.** Unique skill index, CHECK constraints and RLS policies already existed.
+
+### Tests executed
+
+```
+✓ tests/api/career-details.test.ts (10)
+Test Files  10 passed (10)
+     Tests  101 passed (101)
+```
+
+`pnpm typecheck` 0 errors · `pnpm lint` clean · `pnpm build` successful.
+
+### Findings
+
+1. `numeric` columns arrive as strings from `pg`; the API converts them at the service boundary.
+   TS caught this properly — spreading the parsed patch widened `yearsExperience` to
+   `string | number | null`, so the patch is now built by destructuring the numeric field out first.
+2. Skill duplicate detection is entirely database-side (unique index on
+   `(career_profile_id, lower(name))`), which is why it needed no core rule.
+
+### Known issues
+
+- No UI yet (P2.4).
+- `lastUsed` accepts any real date, including future dates; not yet constrained.
+
+### Recommended next milestone
+
+P2.3 — achievements: metric/evidence rules, approval gating, and the verification workflow used by
+resume generation.
+
+---
+
 ## 2026-11-11 — Phase 2, Stage P2.1: Employment and project records
 
 **Status:** Complete — stopped for review. P2.2 not started.

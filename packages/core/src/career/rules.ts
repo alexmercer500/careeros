@@ -38,6 +38,28 @@ export function validateProjectDates(input: {
   return null;
 }
 
+/** Education dates are optional; only ordering is checked. */
+export function validateEducationDates(input: {
+  startDate: string | null;
+  endDate: string | null;
+}): RuleIssue | null {
+  if (input.startDate && input.endDate && input.endDate < input.startDate) {
+    return { field: "endDate", message: "End date must be on or after the start date" };
+  }
+  return null;
+}
+
+/** A certification cannot expire before it was issued. */
+export function validateCertificationDates(input: {
+  issuedOn: string | null;
+  expiresOn: string | null;
+}): RuleIssue | null {
+  if (input.issuedOn && input.expiresOn && input.expiresOn < input.issuedOn) {
+    return { field: "expiresOn", message: "Expiry must be on or after the issue date" };
+  }
+  return null;
+}
+
 /**
  * Allowed verification transitions. Verification is a user action; AI never
  * performs it, and a status never jumps a step.

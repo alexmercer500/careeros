@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   canTransitionVerification,
+  validateCertificationDates,
+  validateEducationDates,
   validateExperienceDates,
   validateProjectDates,
 } from "./rules";
@@ -44,6 +46,32 @@ describe("validateProjectDates", () => {
 
   it("rejects inverted dates", () => {
     expect(validateProjectDates({ startDate: "2023-05-01", endDate: "2023-01-01" })).not.toBeNull();
+  });
+});
+
+describe("validateEducationDates", () => {
+  it("allows a single known date", () => {
+    expect(validateEducationDates({ startDate: "2014-08-01", endDate: null })).toBeNull();
+  });
+
+  it("rejects an end before the start", () => {
+    expect(validateEducationDates({ startDate: "2016-08-01", endDate: "2014-08-01" })).toEqual({
+      field: "endDate",
+      message: "End date must be on or after the start date",
+    });
+  });
+});
+
+describe("validateCertificationDates", () => {
+  it("allows a non-expiring certification", () => {
+    expect(validateCertificationDates({ issuedOn: "2023-01-01", expiresOn: null })).toBeNull();
+  });
+
+  it("rejects an expiry before the issue date", () => {
+    expect(validateCertificationDates({ issuedOn: "2023-06-01", expiresOn: "2022-06-01" })).toEqual({
+      field: "expiresOn",
+      message: "Expiry must be on or after the issue date",
+    });
   });
 });
 

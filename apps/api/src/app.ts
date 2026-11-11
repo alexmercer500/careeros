@@ -9,11 +9,14 @@ import type { AppConfig } from "./config/env";
 import { FileMailbox } from "./email/mailbox";
 import { ApiError } from "./errors";
 import { registerAuthRoutes } from "./routes/auth";
+import { registerCertificationRoutes } from "./routes/certifications";
+import { registerEducationRoutes } from "./routes/educations";
 import { registerExperienceRoutes } from "./routes/experiences";
 import { registerHealthRoutes } from "./routes/health";
 import { registerProfileRoutes } from "./routes/profile";
 import { registerProjectRoutes } from "./routes/projects";
 import { registerSessionRoutes } from "./routes/session";
+import { registerSkillRoutes } from "./routes/skills";
 
 export interface AppHandle {
   app: FastifyInstance;
@@ -69,6 +72,9 @@ export async function buildApp(config: AppConfig): Promise<AppHandle> {
   registerProfileRoutes(app, pool, auth);
   registerExperienceRoutes(app, pool, auth);
   registerProjectRoutes(app, pool, auth);
+  registerSkillRoutes(app, pool, auth);
+  registerEducationRoutes(app, pool, auth);
+  registerCertificationRoutes(app, pool, auth);
 
   app.setNotFoundHandler(async (request, reply) => {
     return reply.status(404).send({

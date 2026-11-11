@@ -137,3 +137,91 @@ export type ExperienceUpdateInput = z.infer<typeof experienceUpdateSchema>;
 export type ProjectCreateInput = z.infer<typeof projectCreateSchema>;
 export type ProjectUpdateInput = z.infer<typeof projectUpdateSchema>;
 export type VerificationStatus = z.infer<typeof verificationSchema>;
+
+// --------------------------------------------------------------- skills
+
+export const skillCreateSchema = z
+  .object({
+    name: z.string().trim().min(1).max(120),
+    category: optionalText(80).default(null),
+    proficiency: z.number().int().min(1).max(5).nullable().default(null),
+    yearsExperience: z.number().min(0).max(80).nullable().default(null),
+    lastUsed: isoDate.nullable().default(null),
+    isPriority: z.boolean().default(false),
+    verification: verificationSchema.default("user_confirmed"),
+  })
+  .strict();
+
+export const skillUpdateSchema = z
+  .object({
+    name: z.string().trim().min(1).max(120),
+    category: optionalText(80),
+    proficiency: z.number().int().min(1).max(5).nullable(),
+    yearsExperience: z.number().min(0).max(80).nullable(),
+    lastUsed: isoDate.nullable(),
+    isPriority: z.boolean(),
+    verification: verificationSchema,
+  })
+  .partial()
+  .strict();
+
+// ------------------------------------------------------------ education
+
+export const educationCreateSchema = z
+  .object({
+    institution: z.string().trim().min(1).max(200),
+    degree: optionalText(200).default(null),
+    fieldOfStudy: optionalText(200).default(null),
+    startDate: isoDate.nullable().default(null),
+    endDate: isoDate.nullable().default(null),
+    grade: optionalText(40).default(null),
+    verification: verificationSchema.default("user_confirmed"),
+  })
+  .strict();
+
+export const educationUpdateSchema = z
+  .object({
+    institution: z.string().trim().min(1).max(200),
+    degree: optionalText(200),
+    fieldOfStudy: optionalText(200),
+    startDate: isoDate.nullable(),
+    endDate: isoDate.nullable(),
+    grade: optionalText(40),
+    verification: verificationSchema,
+  })
+  .partial()
+  .strict();
+
+// ------------------------------------------------------- certifications
+
+export const certificationCreateSchema = z
+  .object({
+    name: z.string().trim().min(1).max(200),
+    issuer: optionalText(200).default(null),
+    issuedOn: isoDate.nullable().default(null),
+    expiresOn: isoDate.nullable().default(null),
+    credentialUrl: optionalHttpUrl.nullable().default(null),
+    credentialId: optionalText(200).default(null),
+    verification: verificationSchema.default("user_confirmed"),
+  })
+  .strict();
+
+export const certificationUpdateSchema = z
+  .object({
+    name: z.string().trim().min(1).max(200),
+    issuer: optionalText(200),
+    issuedOn: isoDate.nullable(),
+    expiresOn: isoDate.nullable(),
+    credentialUrl: optionalHttpUrl.nullable(),
+    credentialId: optionalText(200),
+    verification: verificationSchema,
+  })
+  .partial()
+  .strict();
+
+export type SkillCreateInput = z.infer<typeof skillCreateSchema>;
+export type SkillUpdateInput = z.infer<typeof skillUpdateSchema>;
+export type EducationCreateInput = z.infer<typeof educationCreateSchema>;
+export type EducationUpdateInput = z.infer<typeof educationUpdateSchema>;
+export type CertificationCreateInput = z.infer<typeof certificationCreateSchema>;
+export type CertificationUpdateInput = z.infer<typeof certificationUpdateSchema>;
