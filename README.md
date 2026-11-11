@@ -66,7 +66,9 @@ pnpm db:copy          # idempotent; source session is read-only
 pnpm db:verify:copy   # 16 checks: counts, checksums, integrity, RLS
 ```
 
-These scripts remain for audit purposes until the Supabase stack is decommissioned.
+These scripts remain as the audit trail of the migration. The Supabase stack is now **stopped** (its
+Docker volumes are retained), so they are inert; `supabase start` would bring the old stack back if
+the original data were ever needed again.
 
 ## Scripts
 
