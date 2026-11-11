@@ -1,6 +1,10 @@
 # CareerOS — Development Roadmap
 
 **Status:** Phase 0 complete (pending approval); Phases 1–7 planned
+
+> **Status updated (Stage 10).** Product Phase 1 is complete. A runtime migration was inserted before
+> Phase 2: Stages 0–10 are recorded in `MIGRATION_LOG.md`. Phase 2 is next. The phase gates and the
+> Definition of Done below remain in force.
 **Rule:** no phase starts until the previous phase's exit gate is green. No time estimates — ordering
 and dependencies only.
 

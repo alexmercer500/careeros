@@ -1,6 +1,12 @@
 # CareerOS — Architecture Proposal
 
 **Status:** Phase 0 proposal — awaiting owner approval
+
+> **Runtime superseded (Stage 10).** This is the Phase 0 design, kept for reference. The runtime moved
+> to a local-first stack — Next.js + Fastify + PostgreSQL 17 + Drizzle + Better Auth + pg-boss, with
+> no Supabase in the path. See `LOCAL_FIRST_ARCHITECTURE.md` for the current architecture and
+> `MIGRATION_LOG.md` for what was actually built. The module boundaries, layering rules, document
+> engine, approval model and scoring rubric below still apply.
 **Companion documents:** `DATABASE.md`, `SECURITY.md`, `AI_AGENTS.md`, `DEPENDENCIES.md`,
 `ROADMAP.md`, `PHASE0_REVIEW.md`
 

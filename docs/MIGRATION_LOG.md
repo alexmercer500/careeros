@@ -861,6 +861,95 @@ retries, then fails, and **no audit row is written**. The queue cannot be used t
 | API boots with the queue in-process | ✅ debug log confirms |
 | No regression | ✅ 72/72, typecheck, lint, build |
 
+---
+
+## Stage 10 — Cleanup and documentation
+
+**Date:** 2026-11-11
+**Status:** ✅ Complete — 61/61 tests, typecheck, lint and build green
+**Scope:** remove the last Supabase-shaped tooling and make the documentation describe the system
+that actually runs.
+
+### 1. Removed
+
+| Item | Reason |
+|---|---|
+| `db:start`, `db:stop`, `db:reset` scripts | Supabase CLI commands; the stack is no longer the runtime |
+| `db:types` script | Regenerated `packages/database/src/database.types.ts`, a file deleted in Stage 7 |
+| `tests/integration/rls.test.ts` | Tested the retired Supabase stack through its admin API |
+| `tests/.env.supabase.local` | Credentials for that test only (git-ignored) |
+
+The tenancy and approval guarantees the deleted suite covered are now asserted on the real system by
+`tests/database/rls.test.ts` (8), `tests/database/approval.test.ts` (10) and `tests/jobs/jobs.test.ts`
+(4). No guarantee lost coverage; the test count drops from 72 to **61** because the legacy suite's 11
+cases targeted a database that is no longer authoritative.
+
+### 2. Repurposed
+
+`scripts/db-inspect.mjs` now inspects the **local** database using the `careeros_owner` credentials
+from `.env`, printing tables with their RLS flag, per-table policy counts, triggers and enum count.
+It replaces the Supabase-era version that read a deleted env file.
+
+### 3. Documentation
+
+| Document | Change |
+|---|---|
+| `README.md` | Rewritten for the local-first runtime: prerequisites, first run (`pg:up` → `pg:init` → migrate → `api:dev` + `dev`), magic-link mailbox in `var/mail`, full script table, layout, and the enforced architecture rules |
+| `ARCHITECTURE.md` | Banner: runtime superseded; design principles still apply |
+| `DATABASE.md` | Banner: implemented as Drizzle, with the recorded deviations listed inline |
+| `SECURITY.md` | Banner: authorization is now app-level + RLS on `current_user_id()`; no service role |
+| `DEPENDENCIES.md` | Banner: historical evaluation; Supabase/Inngest/AI SDK are not in the runtime |
+| `ROADMAP.md` | Banner: Phase 1 complete, migration Stages 0–10 done, Phase 2 next |
+| `PHASE1_REPORT.md` | Banner: historical snapshot of the Supabase-era build |
+
+The `supabase/` directory is **retained untouched** and excluded from lint, because Stage 11
+decommissioning needs separate approval. Its config and migrations remain the historical record.
+
+### 4. What intentionally remains
+
+`scripts/migrate-source-data.mjs` and `scripts/verify-data-migration.mjs` still reference the source
+Supabase database. They are the one-time, auditable record of the data migration and are kept until
+Stage 11 removes the stack.
+
+### 5. Verification
+
+| Check | Result |
+|---|---|
+| `pnpm typecheck` | ✅ 6 projects |
+| `pnpm lint` | ✅ clean |
+| `pnpm test` | ✅ 61/61 (7 files) |
+| `pnpm build` | ✅ |
+| Supabase scripts in `package.json` | ✅ none |
+| Supabase imports in application code | ✅ none |
+| Documentation describes the running system | ✅ README rewritten, banners added |
+
+### 6. Files
+
+| File | Change |
+|---|---|
+| `README.md` | rewritten |
+| `package.json` | removed four Supabase scripts |
+| `scripts/db-inspect.mjs` | repurposed for the local database |
+| `tests/integration/rls.test.ts` | deleted |
+| `docs/{ARCHITECTURE,DATABASE,SECURITY,DEPENDENCIES,ROADMAP,PHASE1_REPORT}.md` | status banners |
+
+### Acceptance criteria
+
+| Criterion | Result |
+|---|---|
+| No Supabase tooling in the day-to-day workflow | ✅ |
+| No obsolete scripts that write deleted files | ✅ |
+| Tests reflect the live system only | ✅ |
+| Documentation matches the running architecture | ✅ |
+| Supabase artefacts preserved for Stage 11 | ✅ |
+
+### Remaining
+
+**Stage 11 — decommission.** Stop the Supabase stack, keep its volumes and files during a retention
+window, and remove the migration-only scripts once the new stack has run cleanly. Requires separate
+approval.
+
+
 
 
 

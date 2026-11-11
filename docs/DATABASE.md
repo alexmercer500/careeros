@@ -1,6 +1,13 @@
 # CareerOS — Database Design
 
 **Status:** Phase 0 deliverable — draft schema awaiting approval
+
+> **Implemented (Stage 3).** This design is now the Drizzle schema in `packages/database`: 35 public
+> tables plus 4 Better Auth tables, 25 enums and 124 RLS policies. Recorded deviations: PostgreSQL 17
+> (not 16), `careeros_*` role names, `auth.uid()` replaced by `current_user_id()`, `audit_logs.ip` as
+> `text`, integration secrets as encrypted `text`, and `(id, workspace_id)` uniqueness as constraints
+> rather than indexes. See `MIGRATION_LOG.md` Stage 3. The Supabase-specific parts of §6.4 and §9 are
+> historical — Drizzle Kit owns migrations now.
 **Engine:** PostgreSQL 16 (Supabase), extensions: `pgcrypto` (UUIDs), `pg_trgm` (fuzzy duplicate
 detection), optional `vector` (deferred until embeddings are actually needed)
 

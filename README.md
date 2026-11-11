@@ -2,11 +2,15 @@
 
 Personal-first, SaaS-ready AI career management platform.
 
-**Current state: Phase 1 complete** — authenticated, multi-tenant foundation with a career profile
-CRUD shell. Every other module is a clearly marked placeholder. No AI provider is called and no
-professional facts are pre-filled.
+**Current state:** Phase 1 complete (authenticated, multi-tenant foundation with career profile CRUD),
+running on a **local-first, self-hosted architecture** — Next.js for the UI, Fastify for the API,
+PostgreSQL in Docker, Better Auth, and pg-boss for background jobs. No Supabase, no Redis, no cloud
+service in the runtime path.
 
-See `docs/PHASE1_REPORT.md` for the completion report and `docs/ARCHITECTURE.md` for the design.
+- Architecture: `docs/LOCAL_FIRST_ARCHITECTURE.md`
+- Migration record: `docs/MIGRATION_LOG.md`
+- Product/database design: `docs/ARCHITECTURE.md`, `docs/DATABASE.md`
+- Phase 1 report: `docs/PHASE1_REPORT.md`
 
 ---
 
@@ -16,87 +20,104 @@ See `docs/PHASE1_REPORT.md` for the completion report and `docs/ARCHITECTURE.md`
 |---|---|---|
 | Node.js | 24.22.1 | `engines.node >= 22` |
 | pnpm | 11.4.0 | pinned via `packageManager` |
-| Docker Desktop | 29.7.2 | required by the local Supabase stack |
-| Supabase CLI | 3.1.0 | `npm install -g supabase` (supported Windows method) |
+| Docker Desktop | 29.7.2 | runs PostgreSQL 17 only |
+
+No Supabase CLI, no Redis, no cloud account is required.
 
 ## First run
 
 ```powershell
 pnpm install
 
-# 1. Start the local database/auth/storage stack (Docker)
-supabase start
+# 1. Start PostgreSQL, generating .env secrets and choosing a free port (5432, else 55432)
+pnpm pg:up
 
-# 2. Create the app environment file from the local keys
-#    Copy .env.example to apps/web/.env.local and fill in the values printed by:
-supabase status
+# 2. Create the database roles and the pg-boss schema
+pnpm pg:init
 
-# 3. Apply migrations and seed
-supabase db reset
+# 3. Apply migrations
+node scripts/db-migrate.mjs
 
-# 4. Generate typed database definitions (after any migration change)
-pnpm db:types
-
-# 5. Run the app on http://localhost:3001
-pnpm dev
+# 4. Run the two processes (separate terminals)
+pnpm api:dev     # Fastify on 127.0.0.1:4000
+pnpm dev         # Next.js on http://localhost:3001
 ```
 
-Port 3001 is deliberate: port 3000 is occupied on this machine, and the Supabase project is
-configured with `site_url = http://localhost:3001`.
+Port 3001 is deliberate: port 3000 is occupied on this machine. The browser only ever talks to
+`localhost:3001`; Next rewrites `/api/*` to Fastify, so cookies stay first-party.
 
 ### Signing in
 
-Sign-in is passwordless. Enter an email address; the link is captured by the local mail server:
+Sign-in is passwordless. Enter any email address; the magic link is written to the local mailbox:
 
-- Mail viewer: <http://127.0.0.1:54324>
-- Supabase Studio: <http://127.0.0.1:54323>
+```
+var/mail/<id>.json      # { email, url, createdAt }
+```
 
-Opening the emailed link verifies the token server-side at `/auth/confirm`. A personal workspace and
-an empty career profile are provisioned automatically by a database trigger on first sign-in.
+Open the `url` in the browser. Better Auth verifies it through the Next proxy, and a personal
+workspace plus an empty career profile are provisioned automatically.
+
+### Verified data migration (one-time)
+
+The Phase 1 data was copied from the old Supabase database and verified:
+
+```powershell
+pnpm db:copy          # idempotent; source session is read-only
+pnpm db:verify:copy   # 16 checks: counts, checksums, integrity, RLS
+```
+
+These scripts remain for audit purposes until the Supabase stack is decommissioned.
 
 ## Scripts
 
 | Command | Purpose |
 |---|---|
-| `pnpm dev` | Next.js dev server on port 3001 |
-| `pnpm build` | Production build |
+| `pnpm dev` | Next.js dev server on 3001 |
+| `pnpm api:dev` | Fastify API with watch on 4000 |
+| `pnpm api:worker` | Standalone pg-boss worker |
+| `pnpm build` | Production build of the web app |
 | `pnpm typecheck` | Strict TypeScript across all packages, apps and tests |
-| `pnpm lint` | ESLint (flat config) |
-| `pnpm test` | Unit tests + RLS integration tests |
+| `pnpm lint` | ESLint (flat config, with import boundaries) |
+| `pnpm test` | Unit, API, database and job tests |
 | `pnpm check` | typecheck → lint → test → build |
-| `pnpm db:start` / `db:stop` | Local Supabase stack |
-| `pnpm db:reset` | Recreate the database and re-apply migrations |
-| `pnpm db:types` | Regenerate `packages/database/src/database.types.ts` |
-| `pnpm db:inspect` | Print tables, RLS flags, policy counts, triggers |
+| `pnpm pg:up` / `pg:down` | Start / stop PostgreSQL (never `down -v`) |
+| `pnpm pg:init` | Create roles and the `pgboss` schema (idempotent) |
+| `pnpm pg:verify` | 29 role, RLS and binding assertions |
+| `pnpm db:migrate` | Apply Drizzle migrations as the owner role |
+| `pnpm db:test` | Rebuild the disposable test database and run database tests |
+| `pnpm db:generate` | Generate a migration after schema changes |
 | `pnpm screenshots` | Drive the real sign-in flow and capture `docs/screenshots` |
 
 ## Layout
 
 ```
-apps/web                 Next.js 16 App Router (the only deployable today)
+apps/web                 Next.js 16 App Router — UI only, no database access
+apps/api                 Fastify 5 — auth, routes, services, pg-boss
+packages/database        Drizzle schema, client, repositories, migrations
+packages/core            Domain rules (framework-free)
 packages/validation      Zod schemas shared by API and forms
-packages/database        Supabase clients, generated types, repositories
-packages/core            Domain logic (framework-free), workspace resolution, errors
-packages/ai              Provider-agnostic adapter: OpenAI-compatible, mock, fixture
-supabase/migrations      SQL — the single owner of the schema
-tests/integration        RLS and cross-tenant tests against a real database
-docs                     Architecture, database, security, plans, reports
+packages/ai              Provider-agnostic AI adapter (not yet wired)
+supabase/                ARCHIVED Phase 1 stack — untouched, not used at runtime
+tests/                   database, api and jobs integration suites
+docs/                    architecture, database, security, migration log
 ```
 
-Law of the codebase:
+Laws of the codebase, enforced by ESLint where possible:
 
 - UI never contains business rules.
-- `packages/core` never imports Next.js or Supabase clients directly.
-- Only `packages/database` constructs a client.
-- No service-role client exists in the web app at all, so it cannot leak to the browser.
+- The web app must not import `@careeros/database`, `pg` or `drizzle-orm` — it calls the API.
+- Only `packages/database` constructs a database client.
+- The API holds no database-owner credentials; provisioning runs through a `SECURITY DEFINER`
+  function, and the queue has its own least-privilege role.
+- Authorization is application-level **and** enforced again by PostgreSQL RLS.
 
 ## Environment
 
-`.env.example` documents every variable. Real values live in `apps/web/.env.local`, which is
-git-ignored. Nothing in this repository contains a secret.
+`.env.example` documents every variable. Real values live in `.env` (infrastructure, API) and
+`apps/web/.env.local` (web), both git-ignored. Nothing in this repository contains a secret.
 
 ## Not built yet
 
 Everything in `docs/ROADMAP.md` after Phase 1: employment records, resume parsing, job import and
-matching, document generation, tracker, Gmail, automation, analytics. Those tables are not created
-yet — each phase adds its own migration.
+matching, document generation, tracker, Gmail, automation, analytics. The database schema for those
+phases already exists; each phase adds the behaviour and its migration delta.
