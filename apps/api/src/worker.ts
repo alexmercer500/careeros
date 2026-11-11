@@ -10,7 +10,7 @@ const config = loadConfig();
 const pool = new Pool({ connectionString: config.databaseUrl });
 const jobs = await startJobs(config, { pool });
 
-console.log("CareerOS worker started");
+process.stdout.write("CareerOS worker started\n");
 
 for (const signal of ["SIGINT", "SIGTERM"] as const) {
   process.on(signal, () => {

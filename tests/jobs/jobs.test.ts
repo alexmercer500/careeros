@@ -4,8 +4,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { Pool } from "pg";
-import { PgBoss, type Job } from "pg-boss";
-import { startJobs, QUEUES, type HeartbeatPayload } from "../../apps/api/src/jobs/boss";
+import type { Job, PgBoss } from "pg-boss";
+import { startJobs, QUEUES } from "../../apps/api/src/jobs/boss";
 import type { AppConfig } from "../../apps/api/src/config/env";
 import {
   appPool,
