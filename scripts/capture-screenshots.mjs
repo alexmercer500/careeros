@@ -114,11 +114,59 @@ async function main() {
   const persistedName = await page.inputValue("#fullName");
   console.log(`persisted full name after reload: ${persistedName}`);
 
-  // 7. A placeholder module, to show unimplemented areas are labelled.
+  // 7. Employment: add through the UI, confirm, verify, then reload to prove persistence.
+  await page.getByRole("button", { name: /^Experience/ }).click();
+  await page.getByRole("button", { name: "Add employment" }).click();
+  await page.fill("#company", "Northwind Systems");
+  await page.fill("#designation", "Full Stack Developer");
+  await page.fill("#startDate", "2022-01-15");
+  await page.fill("#location", "Pune, India");
+  await page.fill("#responsibilities", "Built the checkout and payments flow");
+  await page.fill("#technologies", "TypeScript\nPostgreSQL");
+  await page.locator("form").getByRole("button", { name: "Add employment" }).click();
+  await page.getByText("Northwind Systems").waitFor({ timeout: 15000 });
+
+  await page.getByRole("button", { name: "Confirm" }).click();
+  await page.getByRole("button", { name: "Verify" }).waitFor({ timeout: 15000 });
+  await page.getByRole("button", { name: "Verify" }).click();
+  await page.getByText("Verified", { exact: true }).waitFor({ timeout: 15000 });
+
+  await page.reload({ waitUntil: "networkidle" });
+  await page.getByRole("button", { name: /^Experience/ }).click();
+  await page.getByText("Northwind Systems").waitFor({ timeout: 15000 });
+  const verifiedAfterReload = await page.getByText("Verified", { exact: true }).isVisible();
+  console.log(`experience verified after reload: ${verifiedAfterReload}`);
+  await page.screenshot({ path: `${OUT_DIR}/08-career-experience.png`, fullPage: true });
+
+  // 8. Achievements: metric needs evidence before approval, then approve for resume.
+  await page.getByRole("button", { name: /^Achievements/ }).click();
+  await page.getByRole("button", { name: "Add achievement" }).click();
+  await page.fill("#description", "Cut checkout latency by 40%, measured after the rewrite");
+  await page.fill("#metricValue", "40");
+  await page.fill("#metricUnit", "%");
+  await page.fill("#metricContext", "p95 latency");
+  await page.fill("#evidenceNote", "Confirmed by the engineering manager in the Q3 review");
+  await page.locator("form").getByRole("button", { name: "Add achievement" }).click();
+  await page.getByText("Cut checkout latency").waitFor({ timeout: 15000 });
+
+  const approveBeforeVerify = await page
+    .getByRole("button", { name: "Approve for resume" })
+    .isDisabled();
+  console.log(`approval blocked before verification: ${approveBeforeVerify}`);
+
+  await page.getByRole("button", { name: "Confirm" }).click();
+  await page.getByRole("button", { name: "Approve for resume" }).waitFor({ timeout: 15000 });
+  await page.getByRole("button", { name: "Approve for resume" }).click();
+  await page.getByText("On resume", { exact: true }).waitFor({ timeout: 15000 });
+  // Let the color transition on the refreshed buttons settle before capturing.
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: `${OUT_DIR}/09-career-achievements.png`, fullPage: true });
+
+  // 9. A placeholder module, to show unimplemented areas are labelled.
   await page.goto(`${APP_URL}/jobs`, { waitUntil: "networkidle" });
   await page.screenshot({ path: `${OUT_DIR}/06-jobs-placeholder.png`, fullPage: true });
 
-  // 8. Overview now reflects the saved profile.
+  // 10. Overview now reflects the saved profile.
   await page.goto(`${APP_URL}/overview`, { waitUntil: "networkidle" });
   await page.screenshot({ path: `${OUT_DIR}/07-overview-after-profile.png`, fullPage: true });
 
@@ -129,6 +177,8 @@ async function main() {
       `landing path: /login`,
       `post-verification path: /overview`,
       `persisted full name: ${persistedName}`,
+      `experience verified after reload: ${verifiedAfterReload}`,
+      `approval blocked before verification: ${approveBeforeVerify}`,
       `console errors: ${consoleErrors.length}`,
       ...consoleErrors.map((message) => `  - ${message}`),
       "",

@@ -1,7 +1,8 @@
 import { redirect } from "next/navigation";
-import { getProfileView } from "@/lib/api";
+import { getCareerRecords, getProfileView } from "@/lib/api";
 import { Badge } from "@/components/ui/badge";
-import { ProfileForm, type ProfileFormValues } from "@/features/career/profile-form";
+import { CareerWorkspace } from "@/features/career/career-workspace";
+import type { ProfileFormValues } from "@/features/career/profile-form";
 import { profileCompleteness } from "@careeros/core";
 
 export const metadata = {
@@ -17,7 +18,7 @@ function numberText(value: number | null): string {
 }
 
 export default async function CareerPage() {
-  const profile = await getProfileView();
+  const [profile, records] = await Promise.all([getProfileView(), getCareerRecords()]);
 
   if (!profile) {
     redirect("/login");
@@ -55,15 +56,7 @@ export default async function CareerPage() {
         </Badge>
       </div>
 
-      <div className="rounded-[var(--radius-card)] border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
-        <p className="font-medium">Employment history is not editable yet</p>
-        <p className="mt-1 text-amber-800">
-          Employers, dates, projects and achievements are added in Phase 2 with a verification
-          workflow. CareerOS never invents or pre-fills professional facts.
-        </p>
-      </div>
-
-      <ProfileForm initial={initial} />
+      <CareerWorkspace profile={initial} records={records} />
     </div>
   );
 }

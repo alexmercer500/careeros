@@ -1,4 +1,13 @@
 import { cookies } from "next/headers";
+import type {
+  AchievementView,
+  CareerRecords,
+  CertificationView,
+  EducationView,
+  ExperienceView,
+  ProjectView,
+  SkillView,
+} from "./career-types";
 
 /**
  * Server-side API access.
@@ -66,4 +75,27 @@ export async function getProfileView(): Promise<ProfileView | null> {
   }
   const body = (await response.json()) as { profile: ProfileView };
   return body.profile;
+}
+
+async function listRecords<T>(path: string, key: string): Promise<T[]> {
+  const response = await apiFetch(path);
+  if (!response.ok) {
+    throw new Error(`${path} failed with ${response.status}`);
+  }
+  const body = (await response.json()) as Record<string, T[]>;
+  return body[key] ?? [];
+}
+
+export async function getCareerRecords(): Promise<CareerRecords> {
+  const [experiences, projects, skills, educations, certifications, achievements] =
+    await Promise.all([
+      listRecords<ExperienceView>("/api/v1/experiences", "experiences"),
+      listRecords<ProjectView>("/api/v1/projects", "projects"),
+      listRecords<SkillView>("/api/v1/skills", "skills"),
+      listRecords<EducationView>("/api/v1/educations", "educations"),
+      listRecords<CertificationView>("/api/v1/certifications", "certifications"),
+      listRecords<AchievementView>("/api/v1/achievements", "achievements"),
+    ]);
+
+  return { experiences, projects, skills, educations, certifications, achievements };
 }

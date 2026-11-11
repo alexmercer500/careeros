@@ -5,6 +5,98 @@ after any notable change, per Part 13 of the master specification.
 
 ---
 
+## 2026-11-11 — Phase 2, Stage P2.4: My Career UI
+
+**Status:** Complete — stopped for review. P2.5 not started.
+
+### Files created
+
+| File | Purpose |
+|---|---|
+| `apps/web/src/lib/career-types.ts` | View types for the five collections |
+| `apps/web/src/features/career/client.ts` | Same-origin submit helper, field-error lookup, input coercion |
+| `apps/web/src/features/career/forms.tsx` | Create/edit forms for all six record types |
+| `apps/web/src/features/career/records.tsx` | Section shell, record card, verification badge and actions |
+| `apps/web/src/features/career/sections.tsx` | One section per collection, plus the approval button |
+| `apps/web/src/features/career/career-workspace.tsx` | Tabbed shell and the "needs evidence" filter |
+| `apps/web/src/components/ui/select.tsx` | Native select styled to match the form primitives |
+| `docs/screenshots/08-career-experience.png`, `09-career-achievements.png` | New evidence |
+
+### Files modified
+
+`apps/web/src/lib/api.ts` (`getCareerRecords`), `apps/web/src/app/(app)/career/page.tsx`,
+`apps/web/src/components/ui/badge.tsx` (`info` variant), `scripts/capture-screenshots.mjs`
+(exercises the new flows and asserts the outcomes).
+
+### What the screen now does
+
+`Profile | Experience | Projects | Skills | Education | Certifications | Achievements`,
+each with its own create form, edit form, verification badge and actions:
+
+- **Verification is inline.** Confirm, Verify, Needs evidence, Exclude and Reopen are rendered only
+  where that transition is legal for the current status.
+- **Approval for a resume** is a button on achievements. It is disabled with a tooltip until the
+  record is confirmed/verified and, when it carries a metric, has evidence. `resumeApproved` and
+  its metadata are never sent by the browser — only the boolean.
+- **"Needs evidence only"** filters every tab and the tab counts.
+- Every mutation calls the API, then `router.refresh()` so the server-rendered list is re-fetched.
+  No optimistic state is kept, so the screen never shows a fact the database rejected.
+
+### Acceptance run (real browser, real database)
+
+`pnpm screenshots` signs in through the real magic-link flow and drives the UI:
+
+```
+landing resolved to: /login
+received magic link: yes
+post-verification location: /overview
+profile save feedback: Profile saved.
+persisted full name after reload: Ratnesh Sahu
+experience verified after reload: true
+approval blocked before verification: true
+console errors captured: 0
+```
+
+That is: a new employment record was created, confirmed, verified, and was still **Verified** after a
+full page reload; an achievement with a 40% metric could **not** be approved before verification
+(button disabled), and after confirming it, "Approve for resume" succeeded and the "On resume" badge
+appeared.
+
+### Tests executed
+
+```
+Test Files  11 passed (11)
+     Tests  121 passed (121)
+```
+
+`pnpm typecheck` 0 errors · `pnpm lint` clean · `pnpm build` successful.
+Dev servers were stopped afterwards; ports 3001 and 4000 are free.
+
+### Findings
+
+1. **Tab accessible names include the count** ("Experience 1"), so `exact: true` selectors fail.
+   Prefix matching is required — relevant for any future E2E test of this page.
+2. **A "styling bug" that was not one.** The "Remove approval" button looked solid black in the
+   first capture. Reading the runtime class and computed background showed a ghost button captured
+   *mid colour transition* after `router.refresh()`. The fix was a 400 ms settle before the
+   screenshot, not a CSS change. Worth remembering before trusting a single screenshot.
+3. Verification badges needed a fourth visual state: `user_confirmed` as a dark primary pill read
+   like a button, so it now uses a new `info` (sky) variant.
+
+### Known issues
+
+- Tabs are component state, not URL segments, so a section cannot be linked to directly.
+- Forms rely on server-side Zod validation; there is no duplicated client-side schema, so the first
+  feedback after an invalid submit is a round trip.
+- Long lists are un-paginated (fine at current scale).
+- Achievement approval writes no audit-log entry (deferred to Phase 4, as recorded in P2.3).
+
+### Recommended next milestone
+
+P2.5 — completeness that spans all sections, documentation refresh, and final screenshots.
+
+---
+
 ## 2026-11-11 — Phase 2, Stage P2.3: Achievements and the verification workflow
 
 **Status:** Complete — stopped for review. P2.4 not started.

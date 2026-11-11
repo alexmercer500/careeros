@@ -1,5 +1,7 @@
-email: careeros-demo-1794424504886@example.test
+email: careeros-demo-1794426928529@example.test
 landing path: /login
 post-verification path: /overview
 persisted full name: Ratnesh Sahu
+experience verified after reload: true
+approval blocked before verification: true
 console errors: 0
