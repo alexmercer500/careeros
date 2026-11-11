@@ -9,8 +9,10 @@ import type { AppConfig } from "./config/env";
 import { FileMailbox } from "./email/mailbox";
 import { ApiError } from "./errors";
 import { registerAuthRoutes } from "./routes/auth";
+import { registerExperienceRoutes } from "./routes/experiences";
 import { registerHealthRoutes } from "./routes/health";
 import { registerProfileRoutes } from "./routes/profile";
+import { registerProjectRoutes } from "./routes/projects";
 import { registerSessionRoutes } from "./routes/session";
 
 export interface AppHandle {
@@ -65,6 +67,8 @@ export async function buildApp(config: AppConfig): Promise<AppHandle> {
   registerHealthRoutes(app, pool);
   registerSessionRoutes(app, pool, auth);
   registerProfileRoutes(app, pool, auth);
+  registerExperienceRoutes(app, pool, auth);
+  registerProjectRoutes(app, pool, auth);
 
   app.setNotFoundHandler(async (request, reply) => {
     return reply.status(404).send({
@@ -103,7 +107,13 @@ export async function buildApp(config: AppConfig): Promise<AppHandle> {
 
     request.log.error({ err: error }, "unhandled API error");
     return reply.status(500).send({
-      error: { code: "internal_error", message: "Unexpected server error" },
+      error: {
+        code: "internal_error",
+        message:
+          config.nodeEnv === "production"
+            ? "Unexpected server error"
+            : ((error as Error)?.message ?? "Unexpected server error"),
+      },
       requestId: request.id,
     });
   });

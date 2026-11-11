@@ -5,6 +5,92 @@ after any notable change, per Part 13 of the master specification.
 
 ---
 
+## 2026-11-11 — Phase 2, Stage P2.1: Employment and project records
+
+**Status:** Complete — stopped for review. P2.2 not started.
+**Scope (approved plan):** career records first; resume upload/parsing deferred until AI is funded.
+This stage covers employment and project records end to end.
+
+### Files created
+
+| File | Purpose |
+|---|---|
+| `packages/validation/src/career.ts` | Zod create/update schemas for experiences and projects (strict, camelCase, `YYYY-MM-DD` dates) |
+| `packages/core/src/career/rules.ts` | Pure rules: date sanity, verification transitions |
+| `packages/core/src/career/rules.test.ts` | 13 unit tests for those rules |
+| `packages/database/src/repositories/drizzle/career.ts` | Workspace-scoped CRUD for experiences and projects |
+| `apps/api/src/services/career-records.ts` | Orchestration: validate → rule check → tenant transaction |
+| `apps/api/src/services/db-errors.ts` | Maps SQLSTATE 23514/23503/23505 to 409 API errors |
+| `apps/api/src/routes/experiences.ts`, `routes/projects.ts` | `GET/POST/PATCH/DELETE` under `/api/v1` |
+| `tests/api/career.test.ts` | 13 integration tests |
+
+### Files modified
+
+`packages/validation/src/index.ts`, `packages/core/src/index.ts`,
+`packages/database/src/drizzle.ts`, `apps/api/src/app.ts`, `apps/api/package.json` (adds
+`@careeros/core`).
+
+### Features implemented
+
+- Full CRUD for employment records: company, designation, employment type, location, work mode,
+  dates, current-role flag, client involvement, responsibilities, technologies, ownership scope,
+  summary, verification status.
+- Full CRUD for projects: name, role, summary/description, URL, optional experience link, dates,
+  technologies, structured metrics, verification status.
+- Server-side enforcement of the database invariants, so users get field-level 400s instead of raw
+  SQLSTATEs: end date ≥ start date, current role has no end date, verification cannot skip a step,
+  a project cannot reference an experience in another workspace.
+- Cross-tenant access is impossible: the workspace comes from the session, every query is
+  workspace-scoped, and **another tenant's record id returns 404** rather than leaking existence.
+- Development-only 500 details in the error body (production stays generic).
+
+### Database changes
+
+**None.** The tables, composite tenant FKs, CHECK constraints and RLS policies from Stage 3 already
+supported this work.
+
+### Tests executed
+
+```
+✓ tests/api/career.test.ts      (13)
+✓ packages/core/src/career/rules.test.ts (13)
+
+Test Files  9 passed (9)
+     Tests  87 passed (87)
+```
+
+`pnpm typecheck` 0 errors, `pnpm lint` clean, `pnpm build` successful.
+
+### Findings
+
+1. **The test client, not the API, produced the first three failures.** Sending
+   `content-type: application/json` on a body-less `DELETE` makes Fastify reject the request
+   ("Body cannot be empty when content-type is set to 'application/json'"). The helper now sets the
+   header only when a payload exists.
+2. `@careeros/core` had to be added as an API dependency; the API had been importing only
+   `@careeros/database` and `@careeros/validation`.
+3. `TRANSITIONS[from]` needed an explicit undefined guard under `noUncheckedIndexedAccess`.
+
+### Known issues
+
+- No UI yet for these records; `My Career` still shows only the profile form (P2.4).
+- `ownership_scope` is stored but not yet used by matching or resume generation.
+- Deleting an experience sets linked project/achievement references to null (by design), which is not
+  surfaced in the UI yet.
+
+### Outstanding work
+
+- P2.2 skills, education, certifications.
+- P2.3 achievements and the verification workflow (approval gates).
+- P2.4 sectioned `My Career` UI.
+- P2.5 completeness across sections, docs, screenshots.
+
+### Recommended next milestone
+
+P2.2 — the same pattern for skills, education and certifications.
+
+---
+
 ## 2026-11-10 — Phase 1: Foundation
 
 **Status:** Complete, stopped for review. Phase 2 not started.

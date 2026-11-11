@@ -3,6 +3,7 @@ import type { Pool, PoolClient } from "pg";
 import * as schema from "./schema";
 
 export * from "./repositories/drizzle/identity";
+export * from "./repositories/drizzle/career";
 
 export type Database = NodePgDatabase<typeof schema>;
 

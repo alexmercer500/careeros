@@ -13,6 +13,7 @@
     "@better-auth/core": "1.7.19",
     "@better-auth/drizzle-adapter": "1.7.19",
     "@better-auth/utils": "0.5.1",
+    "@careeros/core": "workspace:*",
     "@careeros/database": "workspace:*",
     "@careeros/validation": "workspace:*",
     "@fastify/helmet": "13.2.0",

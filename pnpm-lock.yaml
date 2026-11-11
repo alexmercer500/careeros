@@ -53,6 +53,9 @@ importers:
       '@better-auth/utils':
         specifier: 0.5.1
         version: 0.5.1
+      '@careeros/core':
+        specifier: workspace:*
+        version: link:../../packages/core
       '@careeros/database':
         specifier: workspace:*
         version: link:../../packages/database
