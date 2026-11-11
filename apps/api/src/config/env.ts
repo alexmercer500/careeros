@@ -36,6 +36,9 @@ const schema = z.object({
   CAREEROS_PG_PORT: z.coerce.number().int().positive().default(5432),
   CAREEROS_DB_NAME: z.string().default("careeros"),
   CAREEROS_APP_PASSWORD: z.string().min(1, "CAREEROS_APP_PASSWORD is required"),
+  CAREEROS_JOBS_PASSWORD: z.string().default(""),
+  RUN_JOBS: z.enum(["true", "false"]).default("true"),
+  JOBS_SCHEMA: z.string().default("pgboss"),
   MAIL_DIR: z.string().default("var/mail"),
   LOG_LEVEL: z.enum(["fatal", "error", "warn", "info", "debug", "trace"]).default("info"),
 });
@@ -47,6 +50,9 @@ export interface AppConfig {
   authBaseUrl: string;
   authSecret: string;
   databaseUrl: string;
+  jobsDatabaseUrl: string;
+  runJobs: boolean;
+  jobsSchema: string;
   mailDir: string;
   logLevel: string;
 }
@@ -57,6 +63,13 @@ export function loadConfig(overrides: Partial<AppConfig> = {}): AppConfig {
     parsed.CAREEROS_APP_PASSWORD,
   )}@127.0.0.1:${parsed.CAREEROS_PG_PORT}/${parsed.CAREEROS_DB_NAME}`;
 
+  // The queue owns only its own schema; it is never the migration role.
+  const jobsDatabaseUrl = parsed.CAREEROS_JOBS_PASSWORD
+    ? `postgresql://careeros_jobs:${encodeURIComponent(
+        parsed.CAREEROS_JOBS_PASSWORD,
+      )}@127.0.0.1:${parsed.CAREEROS_PG_PORT}/${parsed.CAREEROS_DB_NAME}`
+    : "";
+
   return {
     nodeEnv: parsed.NODE_ENV,
     apiPort: parsed.API_PORT,
@@ -64,6 +77,9 @@ export function loadConfig(overrides: Partial<AppConfig> = {}): AppConfig {
     authBaseUrl: parsed.BETTER_AUTH_URL,
     authSecret: parsed.BETTER_AUTH_SECRET,
     databaseUrl,
+    jobsDatabaseUrl,
+    runJobs: parsed.RUN_JOBS === "true",
+    jobsSchema: parsed.JOBS_SCHEMA,
     mailDir: resolve(projectRoot, parsed.MAIL_DIR),
     logLevel: parsed.LOG_LEVEL,
     ...overrides,

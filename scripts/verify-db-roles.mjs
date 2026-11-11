@@ -148,6 +148,37 @@ record(
   `rolcanlogin=${byName.careeros_authenticated?.rolcanlogin}`,
 );
 
+record(
+  "careeros_jobs logs in but is unprivileged",
+  byName.careeros_jobs?.rolcanlogin === true &&
+    byName.careeros_jobs?.rolsuper === false &&
+    byName.careeros_jobs?.rolbypassrls === false &&
+    byName.careeros_jobs?.rolcreatedb === false &&
+    byName.careeros_jobs?.rolcreaterole === false,
+  `login=${byName.careeros_jobs?.rolcanlogin} super=${byName.careeros_jobs?.rolsuper} bypassrls=${byName.careeros_jobs?.rolbypassrls}`,
+);
+
+const queueSchema = await admin.query(
+  `select pg_get_userbyid(nspowner) as owner from pg_namespace where nspname = 'pgboss'`,
+);
+record(
+  "queue role owns the pgboss schema",
+  queueSchema.rows[0]?.owner === "careeros_jobs",
+  `owner=${queueSchema.rows[0]?.owner}`,
+);
+
+const queueOwnership = await admin.query(
+  `select count(*)::int as n from pg_class c
+   join pg_roles r on r.oid = c.relowner
+   join pg_namespace n on n.oid = c.relnamespace
+   where r.rolname = 'careeros_jobs' and n.nspname = 'public'`,
+);
+record(
+  "queue role owns nothing in the public schema",
+  queueOwnership.rows[0]?.n === 0,
+  `relations=${queueOwnership.rows[0]?.n}`,
+);
+
 const databaseOwner = await admin.query(
   "select pg_get_userbyid(datdba) as owner from pg_database where datname = 'careeros'",
 );

@@ -765,6 +765,103 @@ profile, jobs placeholder, overview after save.
 | 0 console errors in the browser flow | ✅ |
 | Typecheck, lint, tests, build | ✅ |
 
+---
+
+## Stage 9 — Background jobs with pg-boss
+
+**Date:** 2026-11-11
+**Status:** ✅ Complete — 4 job tests, 29 role checks, full suite 72/72
+**Scope:** durable job runtime on the existing PostgreSQL, no Redis, with the queue isolated from
+application data.
+
+> **Stage 8 (local storage) was deferred, deliberately.** Nothing in the current product writes
+> files: Supabase Storage was never used (0 objects) and resume upload is a Phase 2 feature. Building
+> a storage package now would be an unused module. It will be implemented with its first consumer in
+> Phase 2, against the `StorageAdapter` design already documented.
+
+### 1. Role separation
+
+pg-boss needs DDL to manage its own tables. Rather than hand the API the migration role (or the app
+role, which must stay non-DDL), it gets a third role:
+
+| Role | Scope |
+|---|---|
+| `careeros_owner` | migrations and schema ownership (never in the API process) |
+| `careeros_app` | runtime tenant queries, `NOINHERIT`, no DDL |
+| `careeros_authenticated` | policy target, NOLOGIN |
+| **`careeros_jobs`** | **owns only the `pgboss` schema**; no access to application tables |
+
+The `pgboss` schema is created by the role bootstrap and owned by `careeros_jobs`. pg-boss runs with
+`createSchema: false`, so it never attempts DDL on the database itself — only inside its own schema.
+
+### 2. Runtime
+
+| Concern | Implementation |
+|---|---|
+| Start | `apps/api/src/jobs/boss.ts` — `startJobs(config, { pool })` |
+| In-process | `server.ts` starts it when `RUN_JOBS=true` (default) and stops it before closing |
+| Standalone | `pnpm api:worker` → `apps/api/src/worker.ts` |
+| Queue | `system.heartbeat`, `retryLimit: 2`, `retryDelay: 2`, `expireInSeconds: 60` |
+| Handler | writes an `audit_logs` row through `withTenantTx`, using `userId`/`workspaceId` from the payload |
+| Tenant context | **rebuilt from the payload on every execution**, never inherited from a connection |
+
+### 3. Test results
+
+```
+✓ tests/jobs/jobs.test.ts (4 tests)
+
+  executes a job and writes tenant-scoped audit evidence        2184ms
+  cannot write outside the job's tenant, because RLS blocks it  9898ms
+  deduplicates by singletonKey on a short queue                 4193ms
+  retries a failing job before giving up                        4022ms
+```
+
+Full suite: **72 passed (8 files)**. `pnpm pg:verify`: **29/29** (three new queue-role assertions).
+
+The cross-tenant test is the important one: a job carrying Alice's identity and Bob's workspace
+retries, then fails, and **no audit row is written**. The queue cannot be used to escape RLS.
+
+### 4. Findings
+
+1. **pg-boss v12 exports `PgBoss` as a named export**, not a default. (`import { PgBoss } from "pg-boss"`.)
+2. **`pollingIntervalSeconds` is not a constructor option** in this version — it lives in
+   `JobPollingOptions`/work options.
+3. **`createSchema: false` is required** for a least-privilege setup; otherwise pg-boss issues
+   `CREATE SCHEMA` and needs `CREATE` on the database.
+4. **Deduplication needs the `short` queue policy**, not `singleton`. `singleton` allows one *active*
+   job per key but still queues duplicates; `short` drops a duplicate while one is queued or active.
+5. `stop()` takes `{ graceful }`, not `{ wait }`.
+6. Queue policy is fixed at creation, so tests recreate their queues to guarantee the policy under
+   test.
+
+### 5. Files
+
+| File | Change |
+|---|---|
+| `apps/api/src/jobs/boss.ts` | new — lifecycle, queue, heartbeat handler |
+| `apps/api/src/worker.ts` | new — standalone worker entry |
+| `apps/api/src/server.ts` | starts/stops jobs with the API |
+| `apps/api/src/config/env.ts` | jobs URL, `RUN_JOBS`, `JOBS_SCHEMA` |
+| `scripts/db-env.mjs`, `db-init.mjs`, `db-test-setup.mjs` | jobs role, `pgboss` schema |
+| `scripts/verify-db-roles.mjs` | queue-role assertions |
+| `tests/jobs/jobs.test.ts` | new — 4 tests |
+| `.env.example`, `package.json`s | configuration and scripts |
+
+### Acceptance criteria
+
+| Criterion | Result |
+|---|---|
+| Jobs run without Redis | ✅ same PostgreSQL |
+| Queue role cannot touch application data | ✅ owns nothing in `public` |
+| Job executes and records evidence | ✅ |
+| Tenant context re-established per job | ✅ |
+| Cross-tenant job cannot write | ✅ RLS blocks, job fails |
+| Deduplication by singleton key | ✅ `short` policy |
+| Failing job retries | ✅ |
+| API boots with the queue in-process | ✅ debug log confirms |
+| No regression | ✅ 72/72, typecheck, lint, build |
+
+
 
 
 

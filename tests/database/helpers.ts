@@ -9,6 +9,7 @@ export interface TestEnv {
   port: number;
   ownerPassword: string;
   appPassword: string;
+  jobsPassword: string;
   authSecret: string;
 }
 
@@ -28,6 +29,7 @@ export function loadEnv(): TestEnv {
     port: Number(env.CAREEROS_PG_PORT ?? 5432),
     ownerPassword: env.CAREEROS_OWNER_PASSWORD ?? "",
     appPassword: env.CAREEROS_APP_PASSWORD ?? "",
+    jobsPassword: env.CAREEROS_JOBS_PASSWORD ?? "",
     authSecret: env.BETTER_AUTH_SECRET ?? "",
   };
 }

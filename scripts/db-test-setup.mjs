@@ -42,8 +42,20 @@ await admin.query(
 );
 await admin.query(`drop database if exists ${dbName}`);
 await admin.query(`create database ${dbName} owner careeros_owner`);
-await admin.query(`grant connect on database ${dbName} to careeros_owner, careeros_app`);
+await admin.query(`grant connect on database ${dbName} to careeros_owner, careeros_app, careeros_jobs`);
 await admin.end();
+
+// pg-boss needs its own schema in the test database, owned by the queue role.
+const adminDb = new Client({
+  host: "127.0.0.1",
+  port,
+  user: "postgres",
+  password: env.POSTGRES_ADMIN_PASSWORD,
+  database: dbName,
+});
+await adminDb.connect();
+await adminDb.query("create schema if not exists pgboss authorization careeros_jobs");
+await adminDb.end();
 
 const owner = new Client({
   host: "127.0.0.1",

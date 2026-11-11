@@ -21,14 +21,16 @@ const REQUIRED_SECRETS = [
   "POSTGRES_ADMIN_PASSWORD",
   "CAREEROS_OWNER_PASSWORD",
   "CAREEROS_APP_PASSWORD",
+  "CAREEROS_JOBS_PASSWORD",
   "BETTER_AUTH_SECRET",
 ];
 
 const DEFAULTS = {
   API_PORT: "4000",
-  BETTER_AUTH_URL: "http://localhost:4000",
+  BETTER_AUTH_URL: "http://localhost:3001",
   CLIENT_ORIGIN: "http://localhost:3001",
   MAIL_DIR: "var/mail",
+  RUN_JOBS: "true",
 };
 
 function generateSecret() {
