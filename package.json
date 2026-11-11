@@ -26,6 +26,8 @@
     "pg:status": "docker compose ps",
     "db:test:setup": "node scripts/db-test-setup.mjs",
     "db:test": "node scripts/db-test-setup.mjs && vitest run tests/database",
+    "db:copy": "node scripts/migrate-source-data.mjs",
+    "db:verify:copy": "node scripts/verify-data-migration.mjs",
     "screenshots": "node --env-file=apps/web/.env.local scripts/capture-screenshots.mjs",
     "check": "pnpm typecheck && pnpm lint && pnpm test && pnpm build"
   },

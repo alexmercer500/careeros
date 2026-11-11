@@ -414,4 +414,115 @@ schema when the Fastify API is wired (Stage 5). Re-running the old spike would r
 | Deterministic score + hard gate | ✅ CHECK constraint tested |
 | No regression in the Phase 1 app | ✅ typecheck, lint, build, all tests |
 
+---
+
+## Stage 4 — Verified data copy
+
+**Date:** 2026-11-10
+**Status:** ✅ Complete — 16/16 acceptance checks pass, idempotent on re-run
+**Scope:** copy the live Supabase data into the local-first database and prove it is identical.
+
+### 1. Direction and guarantees
+
+| | |
+|---|---|
+| Source | `supabase_db_careeros` on `127.0.0.1:54322` (PostgreSQL 17.11) |
+| Target | `careeros_postgres` on `127.0.0.1:5432` (PostgreSQL 17.11) |
+| Source access | `SET SESSION CHARACTERISTICS AS TRANSACTION READ ONLY` — the copy cannot write to Supabase |
+| Target access | `careeros_owner` (migration role), single transaction, rolled back on any assertion failure |
+| Idempotency | every insert uses `ON CONFLICT DO NOTHING`; `--reset` truncates the **target** only |
+
+### 2. Mapping
+
+| Source | Target | Notes |
+|---|---|---|
+| `public.users` | `auth.user` | `id` preserved, `name` from `full_name`/email, `email_verified = true` |
+| `public.users` | `public.users` | application profile record, FK to `auth.user` |
+| `public.workspaces` | `public.workspaces` | verbatim, includes `char(3)` currency |
+| `public.workspace_members` | `public.workspace_members` | verbatim |
+| `public.career_profiles` | `public.career_profiles` | verbatim, including `jsonb` links |
+
+Row counts: 1 user, 1 workspace, 1 membership, 1 profile, 1 auth identity.
+
+### 3. Two real copy defects found and fixed
+
+These were caught by the checksum comparison, not by row counts — which is exactly why the check
+exists.
+
+1. **Timestamps were silently truncated to milliseconds.** The `pg` driver parsed `timestamptz` into a
+   JS `Date`, dropping microseconds (`12:58:13.279278` → `12:58:13.279`). Fixed by registering type
+   parsers that keep `timestamptz`/`timestamp` as their exact server text.
+2. **`jsonb` was corrupted into a PostgreSQL array.** The driver parsed `other_links` (`[]`) into a JS
+   array and re-serialised it as `'{}'`. Fixed by keeping `json`/`jsonb` as raw text and casting the
+   parameter (`$17::jsonb`).
+
+Both would have passed a row-count check and produced subtly wrong data.
+
+### 4. Acceptance checks (16/16)
+
+```
+PASS  users: row count matches                               source=1 target=1
+PASS  users: content checksum identical                      3e7a52e9a5ad
+PASS  workspaces: row count matches                          source=1 target=1
+PASS  workspaces: content checksum identical                 4392c6faa0e3
+PASS  workspace_members: row count matches                   source=1 target=1
+PASS  workspace_members: content checksum identical          7e21e82a6edc
+PASS  career_profiles: row count matches                     source=1 target=1
+PASS  career_profiles: content checksum identical            61faecc44f92
+PASS  every user has a Better Auth identity                  n=0
+PASS  every workspace has a valid owner                      n=0
+PASS  no orphan memberships                                  n=0
+PASS  no orphan profiles                                     n=0
+PASS  each workspace has exactly one owner                   n=0
+PASS  each user has exactly one profile                      n=0
+PASS  migrated user reads exactly one workspace through RLS  rows=1
+PASS  migrated user reads exactly one profile through RLS    rows=1
+```
+
+Checksums are computed with an explicit column list and `json_build_object`, so they are independent
+of physical column order (the two schemas were created by different tools).
+
+The last two checks connect as `careeros_app`, assume `careeros_authenticated`, set the migrated
+user's claim, and read through RLS — proving the copied data is usable by the runtime path, not just
+present.
+
+### 5. Idempotency and source safety
+
+| Check | Result |
+|---|---|
+| Second run without `--reset` | counts unchanged (1/1/1/1), still 16/16 |
+| Source rows after both runs | `users=1 workspaces=1 profiles=1` — unchanged |
+| Source session mode | read-only; a write would raise |
+
+### 6. Rollback
+
+1. Target only: `node scripts/migrate-source-data.mjs --reset` truncates and re-copies.
+2. Full: recreate `careeros` and re-run migrations + copy.
+3. Ultimate: the Stage 1 archive `backups/2026-11-10-pre-migration.dump` restores the source state.
+
+The Supabase container and its volumes remain untouched and still contain the original data.
+
+### 7. Files
+
+| File | Change |
+|---|---|
+| `scripts/migrate-source-data.mjs` | new — copy with in-transaction integrity assertions |
+| `scripts/verify-data-migration.mjs` | new — 16 independent checks |
+| `package.json` | `db:copy`, `db:verify:copy` |
+
+### Acceptance criteria
+
+| Criterion | Result |
+|---|---|
+| Data copied into the local database | ✅ 4 tables + Better Auth identity |
+| Row counts match source | ✅ |
+| Content identical, not just counts | ✅ 4/4 checksums |
+| Referential integrity | ✅ 0 orphans, 1 owner/workspace, 1 profile/user |
+| Runtime can read migrated data through RLS | ✅ |
+| Copy is repeatable | ✅ idempotent |
+| Source unmodified | ✅ read-only session, counts unchanged |
+| Rollback available | ✅ reset script + Stage 1 archive |
+| No regression | ✅ typecheck, lint, 59/59 tests |
+
+
 
