@@ -1,0 +1,67 @@
+import { existsSync } from "node:fs";
+import { resolve } from "node:path";
+import { z } from "zod";
+
+/**
+ * Environment for the API process. Loads the nearest `.env` (the app is often
+ * started from `apps/api`, while `.env` lives at the repository root), so local
+ * development needs no extra tooling. Secrets never appear in this file.
+ */
+function loadNearestEnvFile(): void {
+  let directory = process.cwd();
+  for (let depth = 0; depth < 3; depth += 1) {
+    const candidate = resolve(directory, ".env");
+    if (existsSync(candidate)) {
+      process.loadEnvFile(candidate);
+      return;
+    }
+    const parent = resolve(directory, "..");
+    if (parent === directory) return;
+    directory = parent;
+  }
+}
+
+loadNearestEnvFile();
+
+const schema = z.object({
+  NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
+  API_PORT: z.coerce.number().int().positive().default(4000),
+  CLIENT_ORIGIN: z.string().url().default("http://localhost:3001"),
+  BETTER_AUTH_URL: z.string().url().default("http://localhost:4000"),
+  BETTER_AUTH_SECRET: z.string().min(32, "BETTER_AUTH_SECRET must be at least 32 characters"),
+  CAREEROS_PG_PORT: z.coerce.number().int().positive().default(5432),
+  CAREEROS_DB_NAME: z.string().default("careeros"),
+  CAREEROS_APP_PASSWORD: z.string().min(1, "CAREEROS_APP_PASSWORD is required"),
+  MAIL_DIR: z.string().default("var/mail"),
+  LOG_LEVEL: z.enum(["fatal", "error", "warn", "info", "debug", "trace"]).default("info"),
+});
+
+export interface AppConfig {
+  nodeEnv: "development" | "test" | "production";
+  apiPort: number;
+  clientOrigin: string;
+  authBaseUrl: string;
+  authSecret: string;
+  databaseUrl: string;
+  mailDir: string;
+  logLevel: string;
+}
+
+export function loadConfig(overrides: Partial<AppConfig> = {}): AppConfig {
+  const parsed = schema.parse(process.env);
+  const databaseUrl = `postgresql://careeros_app:${encodeURIComponent(
+    parsed.CAREEROS_APP_PASSWORD,
+  )}@127.0.0.1:${parsed.CAREEROS_PG_PORT}/${parsed.CAREEROS_DB_NAME}`;
+
+  return {
+    nodeEnv: parsed.NODE_ENV,
+    apiPort: parsed.API_PORT,
+    clientOrigin: parsed.CLIENT_ORIGIN,
+    authBaseUrl: parsed.BETTER_AUTH_URL,
+    authSecret: parsed.BETTER_AUTH_SECRET,
+    databaseUrl,
+    mailDir: parsed.MAIL_DIR,
+    logLevel: parsed.LOG_LEVEL,
+    ...overrides,
+  };
+}

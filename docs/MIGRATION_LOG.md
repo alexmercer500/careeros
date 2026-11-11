@@ -524,5 +524,137 @@ The Supabase container and its volumes remain untouched and still contain the or
 | Rollback available | ✅ reset script + Stage 1 archive |
 | No regression | ✅ typecheck, lint, 59/59 tests |
 
+---
+
+## Stage 5 — Fastify API core
+
+**Date:** 2026-11-10
+**Status:** ✅ Complete — 9 API tests, full suite 68/68, process boots and serves
+**Scope:** the Fastify application, authentication, tenant context, and the first versioned
+endpoints (health, session, profile). This also covers the profile port originally planned for Stage 6.
+
+### 1. Application shape
+
+`apps/api` is a separate Fastify 5 process on `127.0.0.1:4000` (loopback only):
+
+| Concern | Implementation |
+|---|---|
+| App factory | `buildApp(config)` returns `{ app, mailbox, pool }` so tests `inject` without a listener |
+| Config | Zod-validated env; loads the nearest `.env` (works from repo root or `apps/api`) |
+| Logging | pino with redaction of `cookie`, `authorization`, `set-cookie`, `*.token`, `*.password` |
+| Request ids | `randomUUID()` on every request, echoed in every error body |
+| Errors | `{ error: { code, message, issues? }, requestId }`; 401/403/404/400/429/500 |
+| Security | `@fastify/helmet`, `@fastify/rate-limit` (300/min global, 40/min on `/api/auth/*`) |
+| Shutdown | `onClose` drains the pool; SIGINT/SIGTERM close the server |
+| Trust boundary | API binds to loopback; the browser never talks to it directly (next stage proxies) |
+
+### 2. Provisioning without owner credentials
+
+Creating a workspace for a brand-new account happens before that account has any membership, so RLS
+would block it. Instead of handing the runtime the migration role, a `SECURITY DEFINER` function does
+exactly one job:
+
+```
+public.provision_account(p_user_id, p_email, p_name) returns uuid
+  - advisory lock per user (concurrent-safe)
+  - insert public.users, workspace, owner membership, empty profile
+  - idempotent: returns the existing workspace when one exists
+  - EXECUTE granted to careeros_app only
+```
+
+`careeros_owner` credentials are **not** present in the API process at all. The function is also the
+repair path: if Better Auth's `after` hook failed, the session resolver provisions on the next request.
+
+### 3. Authentication
+
+- Better Auth mounted as a catch-all at `/api/auth/*`, forwarding multiple `Set-Cookie` values as an
+  array.
+- Magic link only; links are written to the local file mailbox (`var/mail`, 0600, git-ignored) and
+  kept in memory for tests.
+- `advanced.database.generateId: "uuid"` — verified against PostgreSQL 17, closing the Stage 3
+  open item.
+- Session cookies are `HttpOnly` and `SameSite=Lax` (asserted earlier in Stage 0; unchanged here).
+
+### 4. Endpoints
+
+| Method | Route | Behaviour |
+|---|---|---|
+| GET | `/api/v1/health` | `{ status, database: "reachable", latencyMs }` |
+| GET | `/api/v1/session` | 401 without a session; otherwise user + workspace + role |
+| GET | `/api/v1/profile` | tenant-scoped read through RLS |
+| PATCH | `/api/v1/profile` | Zod validation, field issues on 400, tenant-scoped write |
+| `*` | `/api/auth/*` | Better Auth |
+
+The API boundary is **camelCase** (`fullName`, `totalExperienceMonths`); database columns stay
+snake_case. The web client will adopt this in the next stage.
+
+### 5. Test results
+
+```
+✓ tests/api/api.test.ts  (9 tests)
+✓ tests/database/*       (25 tests)
+✓ tests/integration/rls  (11 tests, unchanged)
+✓ packages/ai            (19 tests)
+✓ packages/core          (4 tests)
+
+Test Files  7 passed (7)
+     Tests  68 passed (68)
+```
+
+The API suite covers: health + DB connectivity; 401 unauthenticated; magic-link sign-in with
+provisioning and workspace context; exactly one workspace on repeated sign-in; profile read/update
+round trip; 400 with a field-level issue for an invalid URL; rejection of a smuggled `workspaceId`
+(strict schema); logout invalidating the session; structured 404 with a request id.
+
+Manual boot check (pnpm api:start):
+
+```
+GET /api/v1/health  -> 200 {"status":"ok","database":"reachable","latencyMs":29}
+GET /api/v1/session -> 401
+```
+
+### 6. Defects and decisions found while building
+
+1. **Node ESM cannot resolve extensionless relative imports.** Running the app with plain `node` fails
+   with `ERR_MODULE_NOT_FOUND`; the codebase uses bundler-style imports. Added `tsx@4.23.15` for the
+   API process. A compiled build remains an option later.
+2. **`.env` was not found when started from `apps/api`.** The loader now walks up to three
+   directories, so both `pnpm api:start` and root-level commands work.
+3. **`country` is NOT NULL**, so a `null` patch would have failed at the database. The route strips a
+   null country and the patch type is derived from the Drizzle table rather than hand-written.
+4. **Fastify deprecation:** `disableRequestLogging` is deprecated in 5.12; removed (test logging is
+   already disabled via `logger: false`).
+
+### 7. Files
+
+| File | Change |
+|---|---|
+| `apps/api/**` | new — app factory, config, auth, mailbox, services, routes, server |
+| `packages/database/src/drizzle.ts` | new — `createDb`, `withTenantTx` |
+| `packages/database/src/repositories/drizzle/identity.ts` | new — membership + profile queries |
+| `packages/database/drizzle/0002_provisioning_function.sql` | new — `provision_account` |
+| `packages/database/package.json` | `./drizzle` export, `pg` dependency |
+| `tests/api/**` | new — 9 tests |
+| `tests/database/helpers.ts` | exposes `authSecret` |
+| `scripts/db-env.mjs` | generates `BETTER_AUTH_SECRET`, sets API defaults |
+| `.env.example`, `package.json` | API settings, `api:dev` / `api:start` |
+
+### Acceptance criteria
+
+| Criterion | Result |
+|---|---|
+| Fastify app builds and runs | ✅ booted on :4000, health 200 |
+| Health reports database connectivity | ✅ |
+| Session requires authentication | ✅ 401 |
+| Magic-link sign-in provisions exactly one workspace | ✅ |
+| Tenant context resolved server-side, never from the request | ✅ |
+| Profile read/update through RLS | ✅ |
+| Validation errors shaped with field issues | ✅ |
+| Errors structured with request ids | ✅ |
+| No owner credentials in the API | ✅ provisioning via SECURITY DEFINER |
+| Better Auth verified on PostgreSQL 17 | ✅ |
+| No regression | ✅ typecheck, lint, 68/68 tests |
+
+
 
 

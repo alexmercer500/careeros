@@ -21,7 +21,15 @@ const REQUIRED_SECRETS = [
   "POSTGRES_ADMIN_PASSWORD",
   "CAREEROS_OWNER_PASSWORD",
   "CAREEROS_APP_PASSWORD",
+  "BETTER_AUTH_SECRET",
 ];
+
+const DEFAULTS = {
+  API_PORT: "4000",
+  BETTER_AUTH_URL: "http://localhost:4000",
+  CLIENT_ORIGIN: "http://localhost:3001",
+  MAIL_DIR: "var/mail",
+};
 
 function generateSecret() {
   return randomBytes(24).toString("base64url");
@@ -79,6 +87,12 @@ for (const key of REQUIRED_SECRETS) {
   if (!new RegExp(`^${key}=.+$`, "m").test(content)) {
     content = setVar(content, key, generateSecret());
     added.push(key);
+  }
+}
+
+for (const [key, value] of Object.entries(DEFAULTS)) {
+  if (!new RegExp(`^${key}=`, "m").test(content)) {
+    content = setVar(content, key, value);
   }
 }
 

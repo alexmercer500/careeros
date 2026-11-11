@@ -15,6 +15,13 @@
       "when": 1794418761072,
       "tag": "0001_rls_and_invariants",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1794419486026,
+      "tag": "0002_provisioning_function",
+      "breakpoints": true
     }
   ]
 }
