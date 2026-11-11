@@ -7,6 +7,7 @@ import { Client } from "pg";
 // Load the same local environment used by the app. Next.js reads it from the
 // app directory, so that file is the canonical location.
 const envCandidates = [
+  resolve(process.cwd(), "tests/.env.supabase.local"),
   resolve(process.cwd(), "apps/web/.env.local"),
   resolve(process.cwd(), ".env.local"),
 ];

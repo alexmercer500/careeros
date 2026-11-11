@@ -655,6 +655,117 @@ GET /api/v1/session -> 401
 | Better Auth verified on PostgreSQL 17 | ✅ |
 | No regression | ✅ typecheck, lint, 68/68 tests |
 
+---
+
+## Stage 7 — Frontend rewiring to the API
+
+**Date:** 2026-11-11
+**Status:** ✅ Complete — browser flow verified end to end, 68/68 tests, build green
+**Scope:** remove Supabase from the web app and route every read/write through the Fastify API.
+
+### 1. What changed
+
+| Concern | Before | After |
+|---|---|---|
+| Data access | `@supabase/supabase-js` in Server Components | `lib/api.ts` calls Fastify over loopback with the session cookie forwarded |
+| Auth | Supabase magic link + `/auth/confirm` token exchange | Better Auth client (`better-auth/react`) posting to `/api/auth/*` |
+| Session gate | Supabase middleware refreshing cookies | `proxy.ts` checks for a session cookie; the API is the authority |
+| Mutations | Next route handler `/api/v1/profile` | Fastify `/api/v1/profile` through a Next rewrite |
+| Sign-out | `supabase.auth.signOut()` | server route → API sign-out, clearing cookies forwarded to the browser |
+| Field naming | snake_case rows from Supabase | camelCase at the API boundary |
+
+`next.config.ts` adds same-origin rewrites for `/api/auth/*` and `/api/v1/*` → `http://127.0.0.1:4000`.
+The browser never makes a cross-origin request, so cookies stay first-party and no CORS is involved.
+
+### 2. Removed
+
+| File / package | Reason |
+|---|---|
+| `apps/web/src/lib/supabase/{client,server,middleware}.ts` | Supabase client plumbing |
+| `apps/web/src/app/auth/confirm/route.ts` | token-hash exchange; Better Auth verifies the link |
+| `apps/web/src/app/api/v1/profile/route.ts` | moved to Fastify |
+| `apps/web/src/lib/env.ts`, `components/workspace-setup-notice.tsx` | obsolete |
+| `packages/core/src/auth/context.ts`, `profile/service.ts` | Supabase-coupled services |
+| `packages/database/src/{server,browser,types,database.types}.ts`, `repositories/{profiles,workspaces}.ts` | Supabase clients and generated types |
+| `@supabase/supabase-js`, `@supabase/ssr` | dependencies (web **and** database package) |
+
+`packages/core` now has no database dependency at all; `packages/database` only exports Drizzle.
+
+### 3. Legacy Supabase isolation
+
+The Phase 1 Supabase test (`tests/integration/rls.test.ts`) still runs until the stack is
+decommissioned. Its credentials moved to `tests/.env.supabase.local` (git-ignored) so no Supabase
+values remain in the application environment. `apps/web/.env.local` now contains only
+`API_INTERNAL_URL` and `NEXT_PUBLIC_SITE_URL`.
+
+### 4. End-to-end verification
+
+Both processes running (`pnpm api:start`, `pnpm dev`), driven by Playwright:
+
+```
+landing resolved to: /login
+received magic link: yes
+post-verification location: /overview
+profile save feedback: Profile saved.
+persisted full name after reload: Ratnesh Sahu
+console errors captured: 0
+```
+
+Screenshots regenerated in `docs/screenshots/`: login, link-sent, overview, empty profile, saved
+profile, jobs placeholder, overview after save.
+
+### 5. Checks
+
+| Check | Result |
+|---|---|
+| `pnpm typecheck` | ✅ 6 projects |
+| `pnpm lint` | ✅ clean (new boundary rules) |
+| `pnpm test` | ✅ 68/68 |
+| `pnpm build` | ✅ 14 routes |
+| Supabase imports in app code | ✅ 0 |
+| Supabase packages declared | ✅ 0 |
+| Email/password flows | unchanged (passwordless magic link) |
+
+### 6. Findings
+
+1. **Stale `.next/types/validator.ts`** kept typechecking deleted routes after they were removed.
+   Deleting `.next` fixed it; it regenerates correctly.
+2. **`BETTER_AUTH_URL` must be the *public* origin** (3001), not the API port, so generated magic
+   links point at the Next proxy. The API's own listener is unchanged.
+3. **Relative paths in `.env`** (such as `MAIL_DIR`) now resolve against the repository root, not the
+   process cwd, so `var/mail` is in one predictable place regardless of how the API is started.
+4. The new lint boundary forbids `@careeros/database`, `pg`, `drizzle-orm` and `@careeros/api` inside
+   `apps/web`, so the "no database in the browser" rule is enforced rather than documented.
+
+### 7. Files
+
+| Area | Change |
+|---|---|
+| `apps/web/src/lib/api.ts`, `lib/auth-client.ts` | new |
+| `apps/web/src/proxy.ts`, `next.config.ts` | rewrites + cookie gate |
+| `apps/web/src/app/{page,login/page,auth/signout/route}.tsx`, `(app)/**` | API-backed |
+| `apps/web/src/features/auth/login-form.tsx`, `features/career/profile-form.tsx` | auth client + API error shape |
+| `packages/core/src/{index,profile/completeness,profile/completeness.test}.ts` | camelCase facts, Supabase services removed |
+| `packages/database/src/index.ts`, `package.json` | Drizzle-only |
+| `apps/api/src/config/env.ts` | project-root-relative mail dir |
+| `scripts/capture-screenshots.mjs` | reads `var/mail` instead of Mailpit |
+| `.env.example`, `apps/web/.env.local` | new runtime configuration |
+| `docs/screenshots/*` | regenerated from the new stack |
+
+### Acceptance criteria
+
+| Criterion | Result |
+|---|---|
+| Login → email → verify → overview | ✅ |
+| Profile edit persists across reload | ✅ |
+| Login page redirects authenticated users | ✅ |
+| Sign-out clears the session | ✅ |
+| No Supabase package or import in the web app | ✅ |
+| Web app cannot import the database | ✅ lint-enforced |
+| 0 console errors in the browser flow | ✅ |
+| Typecheck, lint, tests, build | ✅ |
+
+
 
 
 

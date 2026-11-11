@@ -10,7 +10,6 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@careeros/database": "workspace:*",
     "@careeros/validation": "workspace:*"
   },
   "devDependencies": {

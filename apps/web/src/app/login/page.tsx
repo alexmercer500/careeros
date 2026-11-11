@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 import { LoginForm } from "@/features/auth/login-form";
-import { createClient } from "@/lib/supabase/server";
+import { getSessionView } from "@/lib/api";
 
 export const metadata = {
   title: "Sign in",
@@ -11,12 +11,8 @@ interface LoginPageProps {
 }
 
 export default async function LoginPage({ searchParams }: LoginPageProps) {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  if (user) {
+  const session = await getSessionView();
+  if (session) {
     redirect("/overview");
   }
 
@@ -45,16 +41,8 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
 
         {process.env.NODE_ENV !== "production" ? (
           <p className="mt-6 text-center text-xs text-muted-foreground">
-            Local development: emails are captured by the local mail viewer at{" "}
-            <a
-              className="underline underline-offset-2"
-              href="http://127.0.0.1:54324"
-              target="_blank"
-              rel="noreferrer"
-            >
-              127.0.0.1:54324
-            </a>
-            .
+            Local development: sign-in links are written to{" "}
+            <span className="font-mono">var/mail/</span> in the project root.
           </p>
         ) : null}
       </div>

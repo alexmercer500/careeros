@@ -91,14 +91,14 @@ export function ProfileForm({ initial }: { initial: ProfileFormValues }) {
     });
 
     const payload = (await response.json().catch(() => null)) as
-      | { message?: string; issues?: ApiIssue[] }
+      | { error?: { message?: string; issues?: ApiIssue[] } }
       | null;
 
     if (!response.ok) {
       setFeedback({
         kind: "error",
-        message: payload?.message ?? "Could not save the profile.",
-        issues: payload?.issues,
+        message: payload?.error?.message ?? "Could not save the profile.",
+        issues: payload?.error?.issues,
       });
       return;
     }

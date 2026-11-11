@@ -1,7 +1,8 @@
-import { loadProfile, profileCompleteness } from "@careeros/core";
-import { createClient } from "@/lib/supabase/server";
+import { redirect } from "next/navigation";
+import { getProfileView } from "@/lib/api";
 import { Badge } from "@/components/ui/badge";
 import { ProfileForm, type ProfileFormValues } from "@/features/career/profile-form";
+import { profileCompleteness } from "@careeros/core";
 
 export const metadata = {
   title: "My Career",
@@ -16,24 +17,28 @@ function numberText(value: number | null): string {
 }
 
 export default async function CareerPage() {
-  const supabase = await createClient();
-  const { profile } = await loadProfile(supabase);
+  const profile = await getProfileView();
+
+  if (!profile) {
+    redirect("/login");
+  }
+
   const completeness = profileCompleteness(profile);
 
   const initial: ProfileFormValues = {
-    fullName: text(profile.full_name),
+    fullName: text(profile.fullName),
     headline: text(profile.headline),
     summary: text(profile.summary),
     phone: text(profile.phone),
     city: text(profile.city),
     country: text(profile.country),
-    currentDesignation: text(profile.current_designation),
-    currentCompany: text(profile.current_company),
-    totalExperienceMonths: numberText(profile.total_experience_months),
-    noticePeriodDays: numberText(profile.notice_period_days),
-    linkedinUrl: text(profile.linkedin_url),
-    githubUrl: text(profile.github_url),
-    portfolioUrl: text(profile.portfolio_url),
+    currentDesignation: text(profile.currentDesignation),
+    currentCompany: text(profile.currentCompany),
+    totalExperienceMonths: numberText(profile.totalExperienceMonths),
+    noticePeriodDays: numberText(profile.noticePeriodDays),
+    linkedinUrl: text(profile.linkedinUrl),
+    githubUrl: text(profile.githubUrl),
+    portfolioUrl: text(profile.portfolioUrl),
   };
 
   return (

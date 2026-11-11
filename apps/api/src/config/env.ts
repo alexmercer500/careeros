@@ -1,5 +1,5 @@
 import { existsSync } from "node:fs";
-import { resolve } from "node:path";
+import { dirname, resolve } from "node:path";
 import { z } from "zod";
 
 /**
@@ -7,21 +7,25 @@ import { z } from "zod";
  * started from `apps/api`, while `.env` lives at the repository root), so local
  * development needs no extra tooling. Secrets never appear in this file.
  */
-function loadNearestEnvFile(): void {
+function findEnvFile(): string | null {
   let directory = process.cwd();
   for (let depth = 0; depth < 3; depth += 1) {
     const candidate = resolve(directory, ".env");
-    if (existsSync(candidate)) {
-      process.loadEnvFile(candidate);
-      return;
-    }
+    if (existsSync(candidate)) return candidate;
     const parent = resolve(directory, "..");
-    if (parent === directory) return;
+    if (parent === directory) return null;
     directory = parent;
   }
+  return null;
 }
 
-loadNearestEnvFile();
+const envFile = findEnvFile();
+if (envFile) {
+  process.loadEnvFile(envFile);
+}
+
+/** Relative paths in `.env` resolve against the repository root, not the cwd. */
+const projectRoot = envFile ? dirname(envFile) : process.cwd();
 
 const schema = z.object({
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
@@ -60,7 +64,7 @@ export function loadConfig(overrides: Partial<AppConfig> = {}): AppConfig {
     authBaseUrl: parsed.BETTER_AUTH_URL,
     authSecret: parsed.BETTER_AUTH_SECRET,
     databaseUrl,
-    mailDir: parsed.MAIL_DIR,
+    mailDir: resolve(projectRoot, parsed.MAIL_DIR),
     logLevel: parsed.LOG_LEVEL,
     ...overrides,
   };

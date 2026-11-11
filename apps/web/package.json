@@ -11,10 +11,8 @@
   },
   "dependencies": {
     "@careeros/core": "workspace:*",
-    "@careeros/database": "workspace:*",
     "@careeros/validation": "workspace:*",
-    "@supabase/ssr": "0.12.7",
-    "@supabase/supabase-js": "2.119.0",
+    "better-auth": "1.7.19",
     "class-variance-authority": "0.7.1",
     "clsx": "2.1.1",
     "lucide-react": "1.71.0",

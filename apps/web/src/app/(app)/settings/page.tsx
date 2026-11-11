@@ -1,13 +1,16 @@
-import { resolveWorkspaceContext } from "@careeros/core";
-import { createClient } from "@/lib/supabase/server";
+import { redirect } from "next/navigation";
+import { getSessionView } from "@/lib/api";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 
 export const metadata = { title: "Settings" };
 
 export default async function SettingsPage() {
-  const supabase = await createClient();
-  const context = await resolveWorkspaceContext(supabase);
+  const session = await getSessionView();
+
+  if (!session) {
+    redirect("/login");
+  }
 
   return (
     <div className="space-y-8">
@@ -21,14 +24,14 @@ export default async function SettingsPage() {
       <Card>
         <CardHeader>
           <CardTitle>Account</CardTitle>
-          <CardDescription>Identity is managed by Supabase Auth.</CardDescription>
+          <CardDescription>Identity is managed by Better Auth.</CardDescription>
         </CardHeader>
         <CardContent>
           <dl className="divide-y divide-border text-sm">
-            <Row label="Email" value={context.email} />
-            <Row label="Workspace" value={context.workspaceName} />
-            <Row label="Role" value={context.role} />
-            <Row label="Workspace ID" value={context.workspaceId} mono />
+            <Row label="Email" value={session.user.email} />
+            <Row label="Workspace" value={session.workspace.name} />
+            <Row label="Role" value={session.workspace.role} />
+            <Row label="Workspace ID" value={session.workspace.id} mono />
           </dl>
         </CardContent>
       </Card>

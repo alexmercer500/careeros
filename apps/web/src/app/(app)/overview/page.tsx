@@ -1,6 +1,7 @@
 import Link from "next/link";
-import { loadProfile, profileCompleteness } from "@careeros/core";
-import { createClient } from "@/lib/supabase/server";
+import { redirect } from "next/navigation";
+import { profileCompleteness } from "@careeros/core";
+import { getProfileView, getSessionView } from "@/lib/api";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 
@@ -18,8 +19,15 @@ export const metadata = {
 };
 
 export default async function OverviewPage() {
-  const supabase = await createClient();
-  const { profile, context } = await loadProfile(supabase);
+  const [session, profile] = await Promise.all([getSessionView(), getProfileView()]);
+
+  if (!session) {
+    redirect("/login");
+  }
+  if (!profile) {
+    redirect("/login");
+  }
+
   const completeness = profileCompleteness(profile);
 
   return (
@@ -27,13 +35,17 @@ export default async function OverviewPage() {
       <div>
         <h1 className="text-2xl font-semibold tracking-tight">Overview</h1>
         <p className="mt-1 text-sm text-muted-foreground">
-          {context.workspaceName} · signed in as {context.email}
+          {session.workspace.name} · signed in as {session.user.email}
         </p>
       </div>
 
       <div className="grid gap-4 sm:grid-cols-3">
-        <Stat label="Profile completeness" value={`${completeness.percent}%`} hint={`${completeness.completed} of ${completeness.total} tracked fields`} />
-        <Stat label="Workspace role" value={context.role} hint="Personal workspace, single member" />
+        <Stat
+          label="Profile completeness"
+          value={`${completeness.percent}%`}
+          hint={`${completeness.completed} of ${completeness.total} tracked fields`}
+        />
+        <Stat label="Workspace role" value={session.workspace.role} hint="Personal workspace, single member" />
         <Stat label="Application records" value="0" hint="Applications arrive in Phase 4" />
       </div>
 
