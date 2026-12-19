@@ -1,21 +1,32 @@
-import type { ProfileRow } from "@careeros/database";
+export interface ProfileFacts {
+  fullName: string | null;
+  headline: string | null;
+  summary: string | null;
+  phone: string | null;
+  city: string | null;
+  currentDesignation: string | null;
+  currentCompany: string | null;
+  totalExperienceMonths: number | null;
+  noticePeriodDays: number | null;
+  linkedinUrl: string | null;
+}
 
 interface CompletenessField {
-  column: keyof ProfileRow;
+  key: keyof ProfileFacts;
   label: string;
 }
 
 const COMPLETENESS_FIELDS: CompletenessField[] = [
-  { column: "full_name", label: "Full name" },
-  { column: "headline", label: "Professional headline" },
-  { column: "summary", label: "Professional summary" },
-  { column: "phone", label: "Phone" },
-  { column: "city", label: "City" },
-  { column: "current_designation", label: "Current designation" },
-  { column: "current_company", label: "Current company" },
-  { column: "total_experience_months", label: "Total experience" },
-  { column: "notice_period_days", label: "Notice period" },
-  { column: "linkedin_url", label: "LinkedIn profile" },
+  { key: "fullName", label: "Full name" },
+  { key: "headline", label: "Professional headline" },
+  { key: "summary", label: "Professional summary" },
+  { key: "phone", label: "Phone" },
+  { key: "city", label: "City" },
+  { key: "currentDesignation", label: "Current designation" },
+  { key: "currentCompany", label: "Current company" },
+  { key: "totalExperienceMonths", label: "Total experience" },
+  { key: "noticePeriodDays", label: "Notice period" },
+  { key: "linkedinUrl", label: "LinkedIn profile" },
 ];
 
 export interface ProfileCompleteness {
@@ -29,11 +40,11 @@ export interface ProfileCompleteness {
  * Measures how much of the profile has been filled in. This is a completeness
  * signal only — it says nothing about whether the facts are verified.
  */
-export function profileCompleteness(profile: ProfileRow): ProfileCompleteness {
+export function profileCompleteness(profile: ProfileFacts): ProfileCompleteness {
   const missing: string[] = [];
 
   for (const field of COMPLETENESS_FIELDS) {
-    const value = profile[field.column];
+    const value = profile[field.key];
     const present =
       typeof value === "string"
         ? value.trim().length > 0

@@ -85,14 +85,25 @@ report.careeros_app = await ensureLoginRole(
 
 report.careeros_authenticated = await ensureGroupRole("careeros_authenticated");
 
+// Queue role: owns only its own schema. It cannot touch application data and
+// is never the migration role.
+report.careeros_jobs = await ensureLoginRole(
+  "careeros_jobs",
+  env.CAREEROS_JOBS_PASSWORD,
+  "nosuperuser nocreatedb nocreaterole nobypassrls noreplication connection limit 10",
+);
+
 // Allow the runtime to assume the policy-target role inside a transaction.
 await client.query("grant careeros_authenticated to careeros_app");
 
 // Migration role owns the database, and therefore the public schema (PG15+).
 await client.query("alter database careeros owner to careeros_owner");
 await client.query("revoke create on database careeros from public");
-await client.query("grant connect on database careeros to careeros_owner, careeros_app");
+await client.query("grant connect on database careeros to careeros_owner, careeros_app, careeros_jobs");
 await client.query("grant usage on schema public to careeros_app, careeros_authenticated");
+
+// pg-boss owns its own schema and nothing else.
+await client.query("create schema if not exists pgboss authorization careeros_jobs");
 
 // Future objects created by migrations are automatically usable by tenant
 // transactions, without granting anything to the runtime login directly.

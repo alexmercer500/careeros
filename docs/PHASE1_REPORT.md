@@ -2,6 +2,11 @@
 
 **Date:** 2026-11-10
 **Status:** Phase 1 complete — stopped for review, Phase 2 not started
+
+> **Historical snapshot (Stage 10).** This reports Phase 1 as built on Supabase. The application was
+> subsequently migrated to a local-first stack without rebuilding the completed work — see
+> `MIGRATION_LOG.md` Stages 1–9 and `LOCAL_FIRST_ARCHITECTURE.md`. Screenshots and test evidence below
+> reflect the original runtime.
 **Scope delivered:** Next.js app, strict TypeScript, Tailwind + UI primitives, local Supabase stack,
 magic-link authentication, workspace/user architecture, Phase 1 migrations, RLS, dashboard shell,
 career profile CRUD foundation, AI provider abstraction.

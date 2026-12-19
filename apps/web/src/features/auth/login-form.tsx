@@ -5,7 +5,7 @@ import { emailSchema } from "@careeros/validation";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { createClient } from "@/lib/supabase/client";
+import { authClient } from "@/lib/auth-client";
 
 type Status =
   | { kind: "idle" }
@@ -29,23 +29,23 @@ export function LoginForm({ initialError, next }: LoginFormProps) {
 
     const parsed = emailSchema.safeParse(email);
     if (!parsed.success) {
-      setStatus({ kind: "error", message: parsed.error.issues[0]?.message ?? "Enter a valid email" });
+      setStatus({
+        kind: "error",
+        message: parsed.error.issues[0]?.message ?? "Enter a valid email",
+      });
       return;
     }
 
     setStatus({ kind: "sending" });
 
-    const supabase = createClient();
-    const callbackUrl = new URL("/auth/confirm", window.location.origin);
-    if (next) callbackUrl.searchParams.set("next", next);
-
-    const { error } = await supabase.auth.signInWithOtp({
+    const callbackURL = next && next.startsWith("/") ? next : "/overview";
+    const { error } = await authClient.signIn.magicLink({
       email: parsed.data,
-      options: { emailRedirectTo: callbackUrl.toString() },
+      callbackURL,
     });
 
     if (error) {
-      setStatus({ kind: "error", message: error.message });
+      setStatus({ kind: "error", message: error.message ?? "Could not send the sign-in link" });
       return;
     }
 

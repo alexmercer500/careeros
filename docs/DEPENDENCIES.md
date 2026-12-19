@@ -1,6 +1,11 @@
 # CareerOS — Dependency Recommendations
 
 **Status:** Phase 0 proposal — awaiting owner approval
+
+> **Historical (Stage 10).** This records the Phase 0 evaluation and the packages installed at that
+> time, including Supabase and Inngest. The current dependency set is in the `package.json` files:
+> Supabase, Inngest and the AI SDK are **not** part of the runtime. Migration-specific decisions and
+> their findings are in `MIGRATION_LOG.md`.
 **Verification date:** 2026-11-10
 **Registry:** `https://registry.npmjs.org/` (verified reachable)
 **Rule:** every version below was read from the registry live. Anything not verified is marked

@@ -1,6 +1,13 @@
 # CareerOS — Security Strategy
 
 **Status:** Phase 0 proposal — awaiting owner approval
+
+> **Runtime updated (Stage 7).** The threat model and controls below still apply. Authorization is now
+> application-level in Fastify (the workspace is resolved server-side and never taken from the request)
+> **plus** PostgreSQL RLS keyed on `current_user_id()` inside a transaction. Supabase's `auth.uid()`
+> and the service role no longer exist; provisioning runs through a `SECURITY DEFINER` function and the
+> queue has its own least-privilege role. Approval integrity, document immutability and OAuth-token
+> rules are unchanged. See `MIGRATION_LOG.md` Stages 3–9.
 **Scope:** web app, worker processes, database, storage, AI providers, OAuth integrations, browser
 automation
 

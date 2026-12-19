@@ -1,58 +1,50 @@
 /**
- * Drives the real sign-in flow (magic link captured by the local mail server)
- * and captures screenshots of the Phase 1 screens.
+ * Drives the real sign-in flow (magic link captured by the local file mailbox)
+ * and captures screenshots of the current screens.
  *
- * Usage: node --env-file=.env.local scripts/capture-screenshots.mjs
+ * Requires the API (`pnpm api:start`) and the web app (`pnpm dev`) to be running.
+ *
+ * Usage: pnpm screenshots
  */
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
+import { join, resolve } from "node:path";
 import { chromium } from "playwright";
 
 const APP_URL = "http://localhost:3001";
-const MAIL_URL = "http://127.0.0.1:54324";
+const MAIL_DIR = resolve(process.cwd(), "var/mail");
 const OUT_DIR = "docs/screenshots";
 
 const email = `careeros-demo-${Date.now()}@example.test`;
 
 function sleep(ms) {
-  return new Promise((resolve) => setTimeout(resolve, ms));
+  return new Promise((resolvePromise) => setTimeout(resolvePromise, ms));
 }
 
 async function findMagicLink(forEmail) {
-  for (let attempt = 0; attempt < 30; attempt += 1) {
-    const listResponse = await fetch(`${MAIL_URL}/api/v1/messages?limit=50`);
-    if (listResponse.ok) {
-      const data = await listResponse.json();
-      const messages = data.messages ?? [];
-      const match = messages.find((message) => {
-        const to = Array.isArray(message.To) ? message.To[0]?.Address : message.To;
-        return String(to ?? "").toLowerCase() === forEmail.toLowerCase();
-      });
+  for (let attempt = 0; attempt < 40; attempt += 1) {
+    const files = await readdir(MAIL_DIR).catch(() => []);
 
-      if (match) {
-        const detailResponse = await fetch(`${MAIL_URL}/api/v1/message/${match.ID}`);
-        if (detailResponse.ok) {
-          const detail = await detailResponse.json();
-          const text = decodeHtmlEntities(detail.Text ?? "");
-          // Prefer our custom token_hash link; fall back to any link in the mail
-          // (Supabase's default verification URL redirects to /auth/confirm?code=…).
-          const tokenLink = /http:\/\/localhost:3001\/auth\/confirm\?token_hash=[^\s"'<>]+/.exec(text);
-          if (tokenLink) return tokenLink[0];
-          const anyLink = /http:\/\/127\.0\.0\.1:54321\/auth\/v1\/verify\?[^\s"'<>]+/.exec(text);
-          if (anyLink) return anyLink[0];
+    const matches = [];
+    for (const file of files) {
+      if (!file.endsWith(".json")) continue;
+      try {
+        const message = JSON.parse(await readFile(join(MAIL_DIR, file), "utf8"));
+        if (String(message.email ?? "").toLowerCase() === forEmail.toLowerCase()) {
+          matches.push(message);
         }
+      } catch {
+        // Ignore partially written files and retry.
       }
     }
+
+    if (matches.length > 0) {
+      matches.sort((a, b) => String(a.createdAt).localeCompare(String(b.createdAt)));
+      return matches[matches.length - 1].url;
+    }
+
     await sleep(500);
   }
-  throw new Error("Magic-link email was not received within the timeout");
-}
-
-function decodeHtmlEntities(value) {
-  return value
-    .replace(/&amp;/g, "&")
-    .replace(/&#x2F;/g, "/")
-    .replace(/&#39;/g, "'")
-    .replace(/&quot;/g, '"');
+  throw new Error("Magic-link email was not written to var/mail within the timeout");
 }
 
 async function main() {
@@ -122,11 +114,59 @@ async function main() {
   const persistedName = await page.inputValue("#fullName");
   console.log(`persisted full name after reload: ${persistedName}`);
 
-  // 7. A placeholder module, to show unimplemented areas are labelled.
+  // 7. Employment: add through the UI, confirm, verify, then reload to prove persistence.
+  await page.getByRole("button", { name: /^Experience/ }).click();
+  await page.getByRole("button", { name: "Add employment" }).click();
+  await page.fill("#company", "Northwind Systems");
+  await page.fill("#designation", "Full Stack Developer");
+  await page.fill("#startDate", "2022-01-15");
+  await page.fill("#location", "Pune, India");
+  await page.fill("#responsibilities", "Built the checkout and payments flow");
+  await page.fill("#technologies", "TypeScript\nPostgreSQL");
+  await page.locator("form").getByRole("button", { name: "Add employment" }).click();
+  await page.getByText("Northwind Systems").waitFor({ timeout: 15000 });
+
+  await page.getByRole("button", { name: "Confirm" }).click();
+  await page.getByRole("button", { name: "Verify" }).waitFor({ timeout: 15000 });
+  await page.getByRole("button", { name: "Verify" }).click();
+  await page.getByText("Verified", { exact: true }).waitFor({ timeout: 15000 });
+
+  await page.reload({ waitUntil: "networkidle" });
+  await page.getByRole("button", { name: /^Experience/ }).click();
+  await page.getByText("Northwind Systems").waitFor({ timeout: 15000 });
+  const verifiedAfterReload = await page.getByText("Verified", { exact: true }).isVisible();
+  console.log(`experience verified after reload: ${verifiedAfterReload}`);
+  await page.screenshot({ path: `${OUT_DIR}/08-career-experience.png`, fullPage: true });
+
+  // 8. Achievements: metric needs evidence before approval, then approve for resume.
+  await page.getByRole("button", { name: /^Achievements/ }).click();
+  await page.getByRole("button", { name: "Add achievement" }).click();
+  await page.fill("#description", "Cut checkout latency by 40%, measured after the rewrite");
+  await page.fill("#metricValue", "40");
+  await page.fill("#metricUnit", "%");
+  await page.fill("#metricContext", "p95 latency");
+  await page.fill("#evidenceNote", "Confirmed by the engineering manager in the Q3 review");
+  await page.locator("form").getByRole("button", { name: "Add achievement" }).click();
+  await page.getByText("Cut checkout latency").waitFor({ timeout: 15000 });
+
+  const approveBeforeVerify = await page
+    .getByRole("button", { name: "Approve for resume" })
+    .isDisabled();
+  console.log(`approval blocked before verification: ${approveBeforeVerify}`);
+
+  await page.getByRole("button", { name: "Confirm" }).click();
+  await page.getByRole("button", { name: "Approve for resume" }).waitFor({ timeout: 15000 });
+  await page.getByRole("button", { name: "Approve for resume" }).click();
+  await page.getByText("On resume", { exact: true }).waitFor({ timeout: 15000 });
+  // Let the color transition on the refreshed buttons settle before capturing.
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: `${OUT_DIR}/09-career-achievements.png`, fullPage: true });
+
+  // 9. A placeholder module, to show unimplemented areas are labelled.
   await page.goto(`${APP_URL}/jobs`, { waitUntil: "networkidle" });
   await page.screenshot({ path: `${OUT_DIR}/06-jobs-placeholder.png`, fullPage: true });
 
-  // 8. Overview now reflects the saved profile.
+  // 10. Overview now reflects the saved profile.
   await page.goto(`${APP_URL}/overview`, { waitUntil: "networkidle" });
   await page.screenshot({ path: `${OUT_DIR}/07-overview-after-profile.png`, fullPage: true });
 
@@ -137,6 +177,8 @@ async function main() {
       `landing path: /login`,
       `post-verification path: /overview`,
       `persisted full name: ${persistedName}`,
+      `experience verified after reload: ${verifiedAfterReload}`,
+      `approval blocked before verification: ${approveBeforeVerify}`,
       `console errors: ${consoleErrors.length}`,
       ...consoleErrors.map((message) => `  - ${message}`),
       "",

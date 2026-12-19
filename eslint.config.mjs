@@ -48,7 +48,8 @@ export default tseslint.config(
     },
   },
   {
-    // UI code must never reach a server-only database entry point.
+    // The web app must never touch the database. All data access goes through
+    // the versioned API, which owns authorization and tenant scoping.
     files: ["apps/web/src/**/*.{ts,tsx}"],
     rules: {
       "no-restricted-imports": [
@@ -56,9 +57,17 @@ export default tseslint.config(
         {
           patterns: [
             {
-              group: ["@careeros/database/admin", "**/database/admin"],
+              group: ["@careeros/database", "@careeros/database/*"],
               message:
-                "The service-role client bypasses RLS and must not be imported into the web app.",
+                "The web app must not import the database package. Call the Fastify API instead.",
+            },
+            {
+              group: ["pg", "drizzle-orm", "drizzle-orm/*"],
+              message: "Database drivers belong in the API process, not the web app.",
+            },
+            {
+              group: ["@careeros/api", "@careeros/api/*"],
+              message: "The web app talks to the API over HTTP, never by importing it.",
             },
           ],
         },

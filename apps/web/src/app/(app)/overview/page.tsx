@@ -1,13 +1,15 @@
 import Link from "next/link";
-import { loadProfile, profileCompleteness } from "@careeros/core";
-import { createClient } from "@/lib/supabase/server";
+import { redirect } from "next/navigation";
+import { profileCompleteness } from "@careeros/core";
+import { getProfileView, getSessionView } from "@/lib/api";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 
 const MODULES = [
   { name: "Career profile", phase: "Phase 1", status: "available" },
-  { name: "Employment, projects and achievements", phase: "Phase 2", status: "planned" },
-  { name: "Job import and matching", phase: "Phase 3", status: "planned" },
+  { name: "Employment, projects and achievements", phase: "Phase 2", status: "available" },
+  { name: "Job inbox", phase: "Phase 3", status: "available" },
+  { name: "Match scoring against requirements", phase: "Phase 3", status: "planned" },
   { name: "Resume generation and tracker", phase: "Phase 4", status: "planned" },
   { name: "Gmail and automation", phase: "Phase 5", status: "planned" },
   { name: "Analytics", phase: "Phase 6", status: "planned" },
@@ -18,8 +20,15 @@ export const metadata = {
 };
 
 export default async function OverviewPage() {
-  const supabase = await createClient();
-  const { profile, context } = await loadProfile(supabase);
+  const [session, profile] = await Promise.all([getSessionView(), getProfileView()]);
+
+  if (!session) {
+    redirect("/login");
+  }
+  if (!profile) {
+    redirect("/login");
+  }
+
   const completeness = profileCompleteness(profile);
 
   return (
@@ -27,13 +36,17 @@ export default async function OverviewPage() {
       <div>
         <h1 className="text-2xl font-semibold tracking-tight">Overview</h1>
         <p className="mt-1 text-sm text-muted-foreground">
-          {context.workspaceName} · signed in as {context.email}
+          {session.workspace.name} · signed in as {session.user.email}
         </p>
       </div>
 
       <div className="grid gap-4 sm:grid-cols-3">
-        <Stat label="Profile completeness" value={`${completeness.percent}%`} hint={`${completeness.completed} of ${completeness.total} tracked fields`} />
-        <Stat label="Workspace role" value={context.role} hint="Personal workspace, single member" />
+        <Stat
+          label="Profile completeness"
+          value={`${completeness.percent}%`}
+          hint={`${completeness.completed} of ${completeness.total} tracked fields`}
+        />
+        <Stat label="Workspace role" value={session.workspace.role} hint="Personal workspace, single member" />
         <Stat label="Application records" value="0" hint="Applications arrive in Phase 4" />
       </div>
 
@@ -41,7 +54,7 @@ export default async function OverviewPage() {
         <CardHeader>
           <CardTitle>Profile readiness</CardTitle>
           <CardDescription>
-            Completeness reflects filled fields only. Verification of facts happens in Phase 2.
+            Completeness reflects filled fields only. Facts are verified in My Career.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
@@ -86,7 +99,7 @@ export default async function OverviewPage() {
         <CardHeader>
           <CardTitle>Module status</CardTitle>
           <CardDescription>
-            Only the career profile is functional today. Everything else is a marked placeholder.
+            Planned modules are marked placeholders for now.
           </CardDescription>
         </CardHeader>
         <CardContent>

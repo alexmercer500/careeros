@@ -1,6 +1,12 @@
 # CareerOS — Architecture Proposal
 
 **Status:** Phase 0 proposal — awaiting owner approval
+
+> **Runtime superseded (Stage 10).** This is the Phase 0 design, kept for reference. The runtime moved
+> to a local-first stack — Next.js + Fastify + PostgreSQL 17 + Drizzle + Better Auth + pg-boss, with
+> no Supabase in the path. See `LOCAL_FIRST_ARCHITECTURE.md` for the current architecture and
+> `MIGRATION_LOG.md` for what was actually built. The module boundaries, layering rules, document
+> engine, approval model and scoring rubric below still apply.
 **Companion documents:** `DATABASE.md`, `SECURITY.md`, `AI_AGENTS.md`, `DEPENDENCIES.md`,
 `ROADMAP.md`, `PHASE0_REVIEW.md`
 
@@ -400,7 +406,7 @@ input → context assembly (typed facts only) → prompt (versioned) → provide
 | ADR-012 | pnpm + Turborepo monorepo; domain logic in `packages/core` | Proposed |
 | ADR-013 | Private Storage buckets partitioned by `workspace_id/...` | Proposed |
 | ADR-014 | Immutability (assessments, events, submitted documents) enforced by DB triggers, not convention | Proposed |
-| ADR-015 | No job-board scraping; manual, URL, file, and alert import only for MVP | Proposed |
+| ADR-015 | No job-board scraping. Jobs come from pasted text and from the public feeds companies publish through Greenhouse, Lever, Ashby and SmartRecruiters | Accepted |
 
 ---
 
