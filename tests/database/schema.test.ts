@@ -49,6 +49,25 @@ describe("schema foundation", () => {
     expect(tokens.rows[0]?.n).toBe(0);
   });
 
+  it("never clears workspace_id when a referenced row is deleted", async () => {
+    const setNull = await pool.query<{ conname: string; clears_workspace: boolean }>(
+      `select c.conname,
+              exists (
+                select 1 from pg_attribute a
+                where a.attrelid = c.conrelid
+                  and a.attname = 'workspace_id'
+                  and a.attnum = any (coalesce(c.confdelsetcols, c.conkey))
+              ) as clears_workspace
+       from pg_constraint c
+       join pg_namespace n on n.oid = c.connamespace
+       where n.nspname = 'public' and c.contype = 'f' and c.confdeltype = 'n'
+         and array_length(c.conkey, 1) > 1
+       order by c.conname`,
+    );
+    expect(setNull.rows).toHaveLength(9);
+    expect(setNull.rows.filter((row) => row.clears_workspace)).toEqual([]);
+  });
+
   it("creates all domain enums", async () => {
     const result = await pool.query<{ n: number }>(
       `select count(*)::int as n

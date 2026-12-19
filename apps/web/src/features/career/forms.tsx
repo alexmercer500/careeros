@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent, type ReactNode } from "react";
+import { verificationAfterEdit, type CareerRecordKind } from "@careeros/core";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -14,6 +15,7 @@ import type {
   ExperienceView,
   ProjectView,
   SkillView,
+  VerificationStatus,
 } from "@/lib/career-types";
 import {
   fieldError,
@@ -24,6 +26,7 @@ import {
   submitJson,
   type ApiIssue,
 } from "./client";
+import { VERIFICATION_LABEL } from "./records";
 
 const EMPLOYMENT_TYPES = [
   ["full_time", "Full-time"],
@@ -93,7 +96,20 @@ export function Field({
   );
 }
 
+/** Says up front what saving an edit does to a reviewed record. */
+function reviewNotice(
+  kind: CareerRecordKind,
+  initial: { verification: VerificationStatus; resumeApproved?: boolean } | undefined,
+): string | undefined {
+  if (!initial) return undefined;
+  const next = verificationAfterEdit(kind, initial.verification);
+  if (next === initial.verification) return undefined;
+  const approval = initial.resumeApproved ? " and remove its resume approval" : "";
+  return `Changing these details will set this record back to "${VERIFICATION_LABEL[next]}"${approval}.`;
+}
+
 function RecordForm({
+  notice,
   method,
   path,
   submitLabel,
@@ -102,6 +118,7 @@ function RecordForm({
   buildBody,
   children,
 }: {
+  notice?: string;
   method: "POST" | "PATCH";
   path: string;
   submitLabel: string;
@@ -148,6 +165,8 @@ function RecordForm({
       noValidate
       className="space-y-4 rounded-[var(--radius-card)] border border-border bg-muted/40 p-4"
     >
+      {notice ? <p className="text-sm text-muted-foreground">{notice}</p> : null}
+
       {children(issues)}
 
       {error ? (
@@ -179,6 +198,7 @@ export function ExperienceForm({
 }) {
   return (
     <RecordForm
+      notice={reviewNotice("experience", initial)}
       method={initial ? "PATCH" : "POST"}
       path={recordPath("experiences", initial?.id)}
       submitLabel={initial ? "Save changes" : "Add employment"}
@@ -327,6 +347,7 @@ export function ProjectForm({
 }) {
   return (
     <RecordForm
+      notice={reviewNotice("project", initial)}
       method={initial ? "PATCH" : "POST"}
       path={recordPath("projects", initial?.id)}
       submitLabel={initial ? "Save changes" : "Add project"}
@@ -428,6 +449,7 @@ export function SkillForm({
 }) {
   return (
     <RecordForm
+      notice={reviewNotice("skill", initial)}
       method={initial ? "PATCH" : "POST"}
       path={recordPath("skills", initial?.id)}
       submitLabel={initial ? "Save changes" : "Add skill"}
@@ -496,6 +518,7 @@ export function EducationForm({
 }) {
   return (
     <RecordForm
+      notice={reviewNotice("education", initial)}
       method={initial ? "PATCH" : "POST"}
       path={recordPath("educations", initial?.id)}
       submitLabel={initial ? "Save changes" : "Add education"}
@@ -549,6 +572,7 @@ export function CertificationForm({
 }) {
   return (
     <RecordForm
+      notice={reviewNotice("certification", initial)}
       method={initial ? "PATCH" : "POST"}
       path={recordPath("certifications", initial?.id)}
       submitLabel={initial ? "Save changes" : "Add certification"}
@@ -604,6 +628,7 @@ export function AchievementForm({
 }) {
   return (
     <RecordForm
+      notice={reviewNotice("achievement", initial)}
       method={initial ? "PATCH" : "POST"}
       path={recordPath("achievements", initial?.id)}
       submitLabel={initial ? "Save changes" : "Add achievement"}

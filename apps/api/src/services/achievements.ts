@@ -4,7 +4,11 @@ import {
   achievementUpdateSchema,
   toFieldIssues,
 } from "@careeros/validation";
-import { achievementApprovalIssue, achievementVerificationIssue } from "@careeros/core";
+import {
+  achievementApprovalIssue,
+  achievementVerificationIssue,
+  changesFacts,
+} from "@careeros/core";
 import {
   createAchievement,
   deleteAchievement,
@@ -19,10 +23,7 @@ import {
 import { ApiError } from "../errors";
 import type { AuthContext } from "./context";
 import { mapDbError } from "./db-errors";
-
-function issue(rule: { field: string; message: string }) {
-  return ApiError.validation([{ path: [rule.field], message: rule.message }]);
-}
+import { assertInitialVerification, nextVerification, ruleError } from "./verification";
 
 /** `numeric` arrives as a string; the API exposes it as a number. */
 function achievementView<T extends { metricValue: string | null }>(row: T) {
@@ -50,6 +51,7 @@ export async function createAchievementRecord(
 ) {
   const parsed = achievementCreateSchema.safeParse(input);
   if (!parsed.success) throw ApiError.validation(toFieldIssues(parsed.error));
+  assertInitialVerification(parsed.data.verification);
 
   return withTenantTx(pool, context.userId, async (db) => {
     const careerProfileId = await profileId(db, context.workspaceId);
@@ -80,19 +82,31 @@ export async function updateAchievementRecord(
   }
 
   return withTenantTx(pool, context.userId, async (db) => {
-    const current = await getAchievement(db, context.workspaceId, id);
-    if (!current) return null;
+    const stored = await getAchievement(db, context.workspaceId, id);
+    if (!stored) return null;
+    const current = achievementView(stored);
 
-    const nextApproved = parsed.data.resumeApproved ?? current.resumeApproved;
-    const verification = parsed.data.verification ?? current.verification;
+    const factsChanged = changesFacts(current, parsed.data);
+    if (factsChanged && parsed.data.resumeApproved) {
+      throw ruleError({
+        field: "resumeApproved",
+        message: "Save the change first, then approve the achievement for a resume",
+      });
+    }
 
-    if (parsed.data.verification && parsed.data.verification !== current.verification) {
-      const transition = achievementVerificationIssue(
+    // Approval covers the exact claim that was reviewed, so an edit revokes it.
+    const nextApproved = factsChanged
+      ? false
+      : (parsed.data.resumeApproved ?? current.resumeApproved);
+
+    if (nextApproved && parsed.data.verification) {
+      const blocked = achievementVerificationIssue(
         { verification: current.verification, resumeApproved: nextApproved },
         parsed.data.verification,
       );
-      if (transition) throw issue(transition);
+      if (blocked) throw ruleError(blocked);
     }
+    const verification = nextVerification("achievement", current, parsed.data);
 
     if (nextApproved) {
       const approval = achievementApprovalIssue({
@@ -100,9 +114,7 @@ export async function updateAchievementRecord(
         metricValue:
           parsed.data.metricValue !== undefined
             ? parsed.data.metricValue
-            : current.metricValue === null
-              ? null
-              : Number(current.metricValue),
+            : current.metricValue,
         evidenceUrl:
           parsed.data.evidenceUrl !== undefined
             ? parsed.data.evidenceUrl
@@ -112,11 +124,11 @@ export async function updateAchievementRecord(
             ? parsed.data.evidenceNote
             : current.evidenceNote,
       });
-      if (approval) throw issue(approval);
+      if (approval) throw ruleError(approval);
     }
 
     const { metricValue, ...rest } = parsed.data;
-    const patch: AchievementUpdate = { ...rest };
+    const patch: AchievementUpdate = { ...rest, verification };
 
     if (metricValue !== undefined) {
       patch.metricValue = metricParam(metricValue);
@@ -126,7 +138,8 @@ export async function updateAchievementRecord(
     if (parsed.data.resumeApproved === true) {
       patch.approvedBy = context.userId;
       patch.approvedAt = new Date();
-    } else if (parsed.data.resumeApproved === false) {
+    } else if (!nextApproved) {
+      patch.resumeApproved = false;
       patch.approvedBy = null;
       patch.approvedAt = null;
     }

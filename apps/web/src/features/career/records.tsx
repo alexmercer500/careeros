@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import type { VerificationStatus } from "@/lib/career-types";
 import { recordPath, submitJson } from "./client";
 
-const VERIFICATION_LABEL: Record<VerificationStatus, string> = {
+export const VERIFICATION_LABEL: Record<VerificationStatus, string> = {
   verified: "Verified",
   user_confirmed: "Confirmed by you",
   needs_evidence: "Needs evidence",
@@ -82,12 +82,19 @@ export function VerificationActions({
   );
 }
 
+const LINKED_RECORDS: Record<string, string> = {
+  experiences: "projects and achievements",
+  projects: "achievements",
+};
+
 export function DeleteButton({ collection, id }: { collection: string; id: string }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
 
   async function remove() {
-    if (!window.confirm("Delete this record? This cannot be undone.")) return;
+    const linked = LINKED_RECORDS[collection];
+    const effect = linked ? ` Linked ${linked} are kept but will need confirming again.` : "";
+    if (!window.confirm(`Delete this record? This cannot be undone.${effect}`)) return;
     setBusy(true);
     const result = await submitJson("DELETE", recordPath(collection, id));
     setBusy(false);

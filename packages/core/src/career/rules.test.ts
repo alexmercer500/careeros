@@ -1,12 +1,25 @@
 import { describe, expect, it } from "vitest";
 import {
+  achievementCreateSchema,
+  certificationCreateSchema,
+  educationCreateSchema,
+  experienceCreateSchema,
+  projectCreateSchema,
+  skillCreateSchema,
+} from "@careeros/validation";
+import {
+  UNREVIEWED_STATUS,
   achievementApprovalIssue,
   achievementVerificationIssue,
   canTransitionVerification,
+  changesFacts,
+  editedVerificationIssue,
+  initialVerificationIssue,
   validateCertificationDates,
   validateEducationDates,
   validateExperienceDates,
   validateProjectDates,
+  verificationAfterEdit,
 } from "./rules";
 
 describe("validateExperienceDates", () => {
@@ -168,5 +181,73 @@ describe("verification transitions", () => {
 
   it("treats a no-op as valid", () => {
     expect(canTransitionVerification("verified", "verified")).toBe(true);
+  });
+});
+
+describe("editing reviewed facts", () => {
+  it("uses the same unreviewed status as the create schemas", () => {
+    expect(experienceCreateSchema.shape.verification.parse(undefined)).toBe(UNREVIEWED_STATUS.experience);
+    expect(projectCreateSchema.shape.verification.parse(undefined)).toBe(UNREVIEWED_STATUS.project);
+    expect(skillCreateSchema.shape.verification.parse(undefined)).toBe(UNREVIEWED_STATUS.skill);
+    expect(educationCreateSchema.shape.verification.parse(undefined)).toBe(UNREVIEWED_STATUS.education);
+    expect(certificationCreateSchema.shape.verification.parse(undefined)).toBe(
+      UNREVIEWED_STATUS.certification,
+    );
+    expect(achievementCreateSchema.shape.verification.parse(undefined)).toBe(
+      UNREVIEWED_STATUS.achievement,
+    );
+  });
+
+  it("ignores resubmitted values that are identical", () => {
+    const current = {
+      name: "A",
+      technologies: ["x", "y"],
+      metrics: [{ label: "Speed", value: "2x" }],
+      endDate: null,
+    };
+    expect(changesFacts(current, structuredClone(current))).toBe(false);
+    // jsonb does not preserve key order, and an absent optional key is not a change.
+    expect(changesFacts(current, { metrics: [{ value: "2x", label: "Speed" }] })).toBe(false);
+    expect(
+      changesFacts({ metrics: [{ label: "Speed" }] }, { metrics: [{ label: "Speed", value: undefined }] }),
+    ).toBe(false);
+  });
+
+  it("detects changed, added, removed and cleared values", () => {
+    expect(changesFacts({ metricValue: 30 }, { metricValue: 95 })).toBe(true);
+    expect(changesFacts({ technologies: ["x"] }, { technologies: ["x", "y"] })).toBe(true);
+    expect(changesFacts({ technologies: ["x", "y"] }, { technologies: ["x"] })).toBe(true);
+    expect(changesFacts({ location: "Pune" }, { location: null })).toBe(true);
+    expect(changesFacts({ location: null }, { location: "Pune" })).toBe(true);
+  });
+
+  it("does not treat workflow fields as facts", () => {
+    expect(
+      changesFacts(
+        { verification: "verified", resumeApproved: true, isPriority: false },
+        { verification: "excluded", resumeApproved: false, isPriority: true },
+      ),
+    ).toBe(false);
+  });
+
+  it("lets evidence be added but not swapped or removed", () => {
+    expect(changesFacts({ evidenceNote: null }, { evidenceNote: "Review" })).toBe(false);
+    expect(changesFacts({ evidenceNote: "Review" }, { evidenceNote: "Other" })).toBe(true);
+    expect(changesFacts({ evidenceNote: "Review" }, { evidenceNote: null })).toBe(true);
+  });
+
+  it("drops a review, and leaves unreviewed and excluded records alone", () => {
+    expect(verificationAfterEdit("achievement", "verified")).toBe("needs_evidence");
+    expect(verificationAfterEdit("achievement", "user_confirmed")).toBe("needs_evidence");
+    expect(verificationAfterEdit("skill", "verified")).toBe("user_confirmed");
+    expect(verificationAfterEdit("skill", "needs_evidence")).toBe("needs_evidence");
+    expect(verificationAfterEdit("experience", "excluded")).toBe("excluded");
+  });
+
+  it("never accepts verified together with new or changed facts", () => {
+    expect(initialVerificationIssue("verified")).not.toBeNull();
+    expect(initialVerificationIssue("user_confirmed")).toBeNull();
+    expect(editedVerificationIssue("skill", "user_confirmed", "verified")).not.toBeNull();
+    expect(editedVerificationIssue("achievement", "verified", "user_confirmed")).toBeNull();
   });
 });

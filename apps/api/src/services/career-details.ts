@@ -11,7 +11,6 @@ import {
 import {
   validateCertificationDates,
   validateEducationDates,
-  verificationTransitionIssue,
 } from "@careeros/core";
 import {
   createCertification,
@@ -39,10 +38,7 @@ import {
 import { ApiError } from "../errors";
 import type { AuthContext } from "./context";
 import { mapDbError } from "./db-errors";
-
-function issue(rule: { field: string; message: string }) {
-  return ApiError.validation([{ path: [rule.field], message: rule.message }]);
-}
+import { assertInitialVerification, nextVerification, ruleError } from "./verification";
 
 /** numeric columns come back as strings; the API exposes them as numbers. */
 function skillView<T extends { yearsExperience: string | null }>(row: T) {
@@ -72,6 +68,7 @@ export async function listSkillRecords(pool: Pool, context: AuthContext) {
 export async function createSkillRecord(pool: Pool, context: AuthContext, input: unknown) {
   const parsed = skillCreateSchema.safeParse(input);
   if (!parsed.success) throw ApiError.validation(toFieldIssues(parsed.error));
+  assertInitialVerification(parsed.data.verification);
 
   return withTenantTx(pool, context.userId, async (db) => {
     const careerProfileId = await requireProfileId(db, context.workspaceId);
@@ -106,17 +103,12 @@ export async function updateSkillRecord(
     const current = await getSkill(db, context.workspaceId, id);
     if (!current) return null;
 
-    if (parsed.data.verification && parsed.data.verification !== current.verification) {
-      const transition = verificationTransitionIssue(
-        current.verification,
-        parsed.data.verification,
-      );
-      if (transition) throw issue(transition);
-    }
+    const verification = nextVerification("skill", skillView(current), parsed.data);
 
     const { yearsExperience, ...rest } = parsed.data;
     const patch: SkillUpdate = {
       ...rest,
+      verification,
       ...(yearsExperience !== undefined
         ? {
             yearsExperience: yearsExperience === null ? null : String(yearsExperience),
@@ -156,7 +148,8 @@ export async function createEducationRecord(
   if (!parsed.success) throw ApiError.validation(toFieldIssues(parsed.error));
 
   const dateIssue = validateEducationDates(parsed.data);
-  if (dateIssue) throw issue(dateIssue);
+  if (dateIssue) throw ruleError(dateIssue);
+  assertInitialVerification(parsed.data.verification);
 
   return withTenantTx(pool, context.userId, async (db) => {
     const careerProfileId = await requireProfileId(db, context.workspaceId);
@@ -194,22 +187,16 @@ export async function updateEducationRecord(
       endDate: parsed.data.endDate === undefined ? current.endDate : parsed.data.endDate,
     };
     const dateIssue = validateEducationDates(dates);
-    if (dateIssue) throw issue(dateIssue);
+    if (dateIssue) throw ruleError(dateIssue);
 
-    if (parsed.data.verification && parsed.data.verification !== current.verification) {
-      const transition = verificationTransitionIssue(
-        current.verification,
-        parsed.data.verification,
-      );
-      if (transition) throw issue(transition);
-    }
+    const verification = nextVerification("education", current, parsed.data);
 
     try {
       return await updateEducation(
         db,
         context.workspaceId,
         id,
-        parsed.data as EducationUpdate,
+        { ...parsed.data, verification } as EducationUpdate,
       );
     } catch (error) {
       mapDbError(error);
@@ -240,7 +227,8 @@ export async function createCertificationRecord(
   if (!parsed.success) throw ApiError.validation(toFieldIssues(parsed.error));
 
   const dateIssue = validateCertificationDates(parsed.data);
-  if (dateIssue) throw issue(dateIssue);
+  if (dateIssue) throw ruleError(dateIssue);
+  assertInitialVerification(parsed.data.verification);
 
   return withTenantTx(pool, context.userId, async (db) => {
     const careerProfileId = await requireProfileId(db, context.workspaceId);
@@ -278,22 +266,16 @@ export async function updateCertificationRecord(
         parsed.data.expiresOn === undefined ? current.expiresOn : parsed.data.expiresOn,
     };
     const dateIssue = validateCertificationDates(dates);
-    if (dateIssue) throw issue(dateIssue);
+    if (dateIssue) throw ruleError(dateIssue);
 
-    if (parsed.data.verification && parsed.data.verification !== current.verification) {
-      const transition = verificationTransitionIssue(
-        current.verification,
-        parsed.data.verification,
-      );
-      if (transition) throw issue(transition);
-    }
+    const verification = nextVerification("certification", current, parsed.data);
 
     try {
       return await updateCertification(
         db,
         context.workspaceId,
         id,
-        parsed.data as CertificationUpdate,
+        { ...parsed.data, verification } as CertificationUpdate,
       );
     } catch (error) {
       mapDbError(error);

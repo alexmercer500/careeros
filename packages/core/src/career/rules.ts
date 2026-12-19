@@ -90,6 +90,92 @@ export function verificationTransitionIssue(
   };
 }
 
+export type CareerRecordKind =
+  | "experience"
+  | "project"
+  | "skill"
+  | "education"
+  | "certification"
+  | "achievement";
+
+/**
+ * The status a record has before anyone reviews it. Matches the create-schema
+ * defaults. An edited fact returns here, because the review covered the old
+ * content, not the new one.
+ */
+export const UNREVIEWED_STATUS: Record<CareerRecordKind, VerificationStatus> = {
+  experience: "needs_evidence",
+  project: "needs_evidence",
+  achievement: "needs_evidence",
+  skill: "user_confirmed",
+  education: "user_confirmed",
+  certification: "user_confirmed",
+};
+
+/** Workflow and display fields: changing them does not change what is claimed. */
+const NON_FACT_FIELDS = new Set(["verification", "resumeApproved", "isPriority"]);
+
+/** Evidence may be added to a reviewed record; replacing or removing it is a change. */
+const EVIDENCE_FIELDS = new Set(["evidenceUrl", "evidenceNote"]);
+
+function sameValue(a: unknown, b: unknown): boolean {
+  if (Object.is(a, b)) return true;
+  if (typeof a !== "object" || typeof b !== "object" || a === null || b === null) return false;
+  if (Array.isArray(a) !== Array.isArray(b)) return false;
+
+  const left = a as Record<string, unknown>;
+  const right = b as Record<string, unknown>;
+  const keys = new Set([...Object.keys(left), ...Object.keys(right)]);
+  return [...keys].every((key) => sameValue(left[key], right[key]));
+}
+
+/**
+ * Compares values rather than field presence: forms resubmit every field, and
+ * saving without a change must not discard a review.
+ */
+export function changesFacts(current: object, patch: object): boolean {
+  const before = current as Record<string, unknown>;
+  return Object.entries(patch).some(([field, next]) => {
+    if (next === undefined || NON_FACT_FIELDS.has(field)) return false;
+    if (EVIDENCE_FIELDS.has(field) && !before[field]) return false;
+    return !sameValue(before[field], next);
+  });
+}
+
+/** The status a record falls back to once its facts have been edited. */
+export function verificationAfterEdit(
+  kind: CareerRecordKind,
+  current: VerificationStatus,
+): VerificationStatus {
+  return current === "verified" || current === "user_confirmed"
+    ? UNREVIEWED_STATUS[kind]
+    : current;
+}
+
+/** "Verified" is only ever reached by reviewing a record that is already saved. */
+export function initialVerificationIssue(status: VerificationStatus): RuleIssue | null {
+  if (status !== "verified") return null;
+  return {
+    field: "verification",
+    message: "Save the record first, then verify it",
+  };
+}
+
+/** Checks a status requested in the same change that edits the facts. */
+export function editedVerificationIssue(
+  kind: CareerRecordKind,
+  current: VerificationStatus,
+  requested: VerificationStatus,
+): RuleIssue | null {
+  if (requested === "verified") {
+    return {
+      field: "verification",
+      message: "Save the change first, then verify the record",
+    };
+  }
+  return verificationTransitionIssue(verificationAfterEdit(kind, current), requested);
+}
+
 export interface AchievementApprovalInput {
   verification: VerificationStatus;
   metricValue: number | null;

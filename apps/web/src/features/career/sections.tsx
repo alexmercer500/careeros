@@ -63,7 +63,7 @@ export function ExperienceSection({ records }: { records: ExperienceView[] }) {
       onAdd={add}
     >
       {open ? (
-        <ExperienceForm initial={editing ?? undefined} onDone={close} onCancel={close} />
+        <ExperienceForm key={editing?.id ?? "new"} initial={editing ?? undefined} onDone={close} onCancel={close} />
       ) : null}
 
       {records.map((record) => (
@@ -136,6 +136,7 @@ export function ProjectSection({
     >
       {open ? (
         <ProjectForm
+          key={editing?.id ?? "new"}
           initial={editing ?? undefined}
           experiences={experiences}
           onDone={close}
@@ -212,7 +213,7 @@ export function SkillSection({ records }: { records: SkillView[] }) {
       }}
     >
       {open ? (
-        <SkillForm initial={editing ?? undefined} onDone={close} onCancel={close} />
+        <SkillForm key={editing?.id ?? "new"} initial={editing ?? undefined} onDone={close} onCancel={close} />
       ) : null}
 
       {records.map((record) => (
@@ -275,7 +276,7 @@ export function EducationSection({ records }: { records: EducationView[] }) {
       }}
     >
       {open ? (
-        <EducationForm initial={editing ?? undefined} onDone={close} onCancel={close} />
+        <EducationForm key={editing?.id ?? "new"} initial={editing ?? undefined} onDone={close} onCancel={close} />
       ) : null}
 
       {records.map((record) => (
@@ -330,7 +331,7 @@ export function CertificationSection({ records }: { records: CertificationView[]
       }}
     >
       {open ? (
-        <CertificationForm initial={editing ?? undefined} onDone={close} onCancel={close} />
+        <CertificationForm key={editing?.id ?? "new"} initial={editing ?? undefined} onDone={close} onCancel={close} />
       ) : null}
 
       {records.map((record) => (
@@ -451,6 +452,7 @@ export function AchievementSection({
     >
       {open ? (
         <AchievementForm
+          key={editing?.id ?? "new"}
           initial={editing ?? undefined}
           experiences={experiences}
           projects={projects}

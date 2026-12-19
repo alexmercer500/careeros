@@ -100,7 +100,7 @@ export function CareerWorkspace({
       {active === "profile" ? <ProfileForm initial={profile} /> : null}
       {active === "experience" ? <ExperienceSection records={visible.experiences} /> : null}
       {active === "projects" ? (
-        <ProjectSection records={visible.projects} experiences={visible.experiences} />
+        <ProjectSection records={visible.projects} experiences={records.experiences} />
       ) : null}
       {active === "skills" ? <SkillSection records={visible.skills} /> : null}
       {active === "education" ? <EducationSection records={visible.educations} /> : null}
@@ -110,8 +110,8 @@ export function CareerWorkspace({
       {active === "achievements" ? (
         <AchievementSection
           records={visible.achievements}
-          experiences={visible.experiences}
-          projects={visible.projects}
+          experiences={records.experiences}
+          projects={records.projects}
         />
       ) : null}
     </div>

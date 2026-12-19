@@ -47,6 +47,10 @@ import {
   workspaceRole,
 } from "./enums";
 
+// Composite foreign keys below that use `.onDelete("set null")` are narrowed to the
+// link column by migration 0003: Drizzle cannot express `SET NULL (column)`, and the
+// plain form would also null `workspace_id`. Repeat that for any new one;
+// tests/database/schema.test.ts checks it.
 const timestamps = {
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),

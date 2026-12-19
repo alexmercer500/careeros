@@ -5,6 +5,56 @@ after any notable change, per Part 13 of the master specification.
 
 ---
 
+## 2026-12-19 — Fix: deleting linked records, and edit forms showing the wrong record
+
+**Status:** Complete, not committed.
+
+1. **Deleting a job or project with linked records returned 500.** Nine composite foreign keys used a
+   plain `ON DELETE SET NULL`, which also nulled the `NOT NULL` `workspace_id`. Migration
+   `0003_set_null_keeps_workspace` narrows all nine to the link column. Drizzle cannot express this,
+   so a schema test guards it.
+2. **Linked records lose their review on deletion.** Projects and achievements are kept, but reviewed
+   ones return to `needs_evidence` and lose resume approval. The delete dialog says so.
+3. **Clicking Edit on another record kept the first record's values.** Forms are now keyed by record.
+   Unsaved typing in the first form is discarded.
+4. **Editing with "Needs evidence only" on could drop a link.** The related-record lists were filtered
+   too, so a verified job was missing from them. They now always list every record.
+
+**Database:** migration 0003 applied to `careeros` and `careeros_test`.
+
+**Tests:** `pnpm check` passes with 160 tests (3 new), plus a browser run against `careeros_test`.
+
+**Known issue:** `match_assessments` is append-only, so its trigger will still block deleting a career
+position that has assessments. Nothing deletes positions yet; decide this with the positions API.
+
+---
+
+## 2026-12-19 — Fix: edits bypassed verification
+
+**Status:** Complete, not committed.
+
+**Problem.** A record could be created as `verified`, and editing a verified record kept its status.
+An achievement approved at 30% could be changed to 95% and stay verified and approved for resumes.
+
+**Rules now enforced** (`packages/core/src/career/rules.ts`, applied through
+`apps/api/src/services/verification.ts` to all six record types):
+
+- No record can be created as `verified`.
+- Changing a fact returns the record to its unreviewed status: `needs_evidence` for experiences,
+  projects and achievements; `user_confirmed` for skills, education and certifications.
+- Changing an achievement also revokes its resume approval.
+- A change cannot be verified or approved in the same request.
+- Saving without changes keeps the status. Adding missing evidence and highlighting a skill do too.
+
+The edit form states the effect before saving. Enforcement is in the API; there is no database
+trigger and no migration.
+
+**Tests:** `pnpm check` passes with 157 tests (36 new), plus a browser run against `careeros_test`.
+
+**Known issues found:** two, both fixed in the entry above.
+
+---
+
 ## 2026-11-11 — Phase 2, Stage P2.4: My Career UI
 
 **Status:** Complete — stopped for review. P2.5 not started.

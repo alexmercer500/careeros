@@ -9,7 +9,6 @@ import {
 import {
   validateExperienceDates,
   validateProjectDates,
-  verificationTransitionIssue,
 } from "@careeros/core";
 import {
   createExperience,
@@ -21,6 +20,7 @@ import {
   getProject,
   listExperiences,
   listProjects,
+  resetLinkedReviews,
   updateExperience,
   updateProject,
   withTenantTx,
@@ -29,10 +29,7 @@ import {
 import { ApiError } from "../errors";
 import type { AuthContext } from "./context";
 import { mapDbError } from "./db-errors";
-
-function issue(rule: { field: string; message: string }) {
-  return ApiError.validation([{ path: [rule.field], message: rule.message }]);
-}
+import { assertInitialVerification, nextVerification, ruleError } from "./verification";
 
 export async function listExperienceRecords(pool: Pool, context: AuthContext) {
   return withTenantTx(pool, context.userId, (db) => listExperiences(db, context.workspaceId));
@@ -47,7 +44,8 @@ export async function createExperienceRecord(
   if (!parsed.success) throw ApiError.validation(toFieldIssues(parsed.error));
 
   const dateIssue = validateExperienceDates(parsed.data);
-  if (dateIssue) throw issue(dateIssue);
+  if (dateIssue) throw ruleError(dateIssue);
+  assertInitialVerification(parsed.data.verification);
 
   return withTenantTx(pool, context.userId, async (db) => {
     const profile = await getProfileForWorkspace(db, context.workspaceId);
@@ -89,18 +87,15 @@ export async function updateExperienceRecord(
       isCurrent: parsed.data.isCurrent ?? current.isCurrent,
     };
     const dateIssue = validateExperienceDates(dates);
-    if (dateIssue) throw issue(dateIssue);
+    if (dateIssue) throw ruleError(dateIssue);
 
-    if (parsed.data.verification && parsed.data.verification !== current.verification) {
-      const transition = verificationTransitionIssue(
-        current.verification,
-        parsed.data.verification,
-      );
-      if (transition) throw issue(transition);
-    }
+    const verification = nextVerification("experience", current, parsed.data);
 
     try {
-      return await updateExperience(db, context.workspaceId, id, parsed.data);
+      return await updateExperience(db, context.workspaceId, id, {
+        ...parsed.data,
+        verification,
+      });
     } catch (error) {
       mapDbError(error);
     }
@@ -108,9 +103,11 @@ export async function updateExperienceRecord(
 }
 
 export async function deleteExperienceRecord(pool: Pool, context: AuthContext, id: string) {
-  return withTenantTx(pool, context.userId, (db) =>
-    deleteExperience(db, context.workspaceId, id),
-  );
+  return withTenantTx(pool, context.userId, async (db) => {
+    // Losing the link changes what the dependent records claim.
+    await resetLinkedReviews(db, context.workspaceId, { experienceId: id }, "needs_evidence");
+    return deleteExperience(db, context.workspaceId, id);
+  });
 }
 
 export async function listProjectRecords(pool: Pool, context: AuthContext) {
@@ -122,7 +119,8 @@ export async function createProjectRecord(pool: Pool, context: AuthContext, inpu
   if (!parsed.success) throw ApiError.validation(toFieldIssues(parsed.error));
 
   const dateIssue = validateProjectDates(parsed.data);
-  if (dateIssue) throw issue(dateIssue);
+  if (dateIssue) throw ruleError(dateIssue);
+  assertInitialVerification(parsed.data.verification);
 
   return withTenantTx(pool, context.userId, async (db) => {
     const profile = await getProfileForWorkspace(db, context.workspaceId);
@@ -165,18 +163,13 @@ export async function updateProjectRecord(
       endDate: parsed.data.endDate === undefined ? current.endDate : parsed.data.endDate,
     };
     const dateIssue = validateProjectDates(dates);
-    if (dateIssue) throw issue(dateIssue);
+    if (dateIssue) throw ruleError(dateIssue);
 
-    if (parsed.data.verification && parsed.data.verification !== current.verification) {
-      const transition = verificationTransitionIssue(
-        current.verification,
-        parsed.data.verification,
-      );
-      if (transition) throw issue(transition);
-    }
+    const verification = nextVerification("project", current, parsed.data);
 
     const patch = {
       ...parsed.data,
+      verification,
       ...(parsed.data.metrics
         ? { metrics: parsed.data.metrics as ProjectInsert["metrics"] }
         : {}),
@@ -191,7 +184,9 @@ export async function updateProjectRecord(
 }
 
 export async function deleteProjectRecord(pool: Pool, context: AuthContext, id: string) {
-  return withTenantTx(pool, context.userId, (db) =>
-    deleteProject(db, context.workspaceId, id),
-  );
+  return withTenantTx(pool, context.userId, async (db) => {
+    // Losing the link changes what the dependent records claim.
+    await resetLinkedReviews(db, context.workspaceId, { projectId: id }, "needs_evidence");
+    return deleteProject(db, context.workspaceId, id);
+  });
 }

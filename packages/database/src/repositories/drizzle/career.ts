@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
 import type { Database } from "../../drizzle";
 import {
   achievements,
@@ -342,4 +342,43 @@ export async function deleteAchievement(
     .where(and(eq(achievements.workspaceId, workspaceId), eq(achievements.id, id)))
     .returning({ id: achievements.id });
   return rows.length > 0;
+}
+
+/**
+ * Sends reviewed records that depend on a job or project back to `status`, and
+ * revokes resume approval. Call it before deleting that job or project.
+ */
+export async function resetLinkedReviews(
+  db: Database,
+  workspaceId: string,
+  link: { experienceId: string } | { projectId: string },
+  status: AchievementInsert["verification"],
+): Promise<void> {
+  const reviewed = ["verified", "user_confirmed"] as const;
+
+  await db
+    .update(achievements)
+    .set({ verification: status, resumeApproved: false, approvedBy: null, approvedAt: null })
+    .where(
+      and(
+        eq(achievements.workspaceId, workspaceId),
+        "experienceId" in link
+          ? eq(achievements.experienceId, link.experienceId)
+          : eq(achievements.projectId, link.projectId),
+        inArray(achievements.verification, reviewed),
+      ),
+    );
+
+  if ("experienceId" in link) {
+    await db
+      .update(projects)
+      .set({ verification: status })
+      .where(
+        and(
+          eq(projects.workspaceId, workspaceId),
+          eq(projects.experienceId, link.experienceId),
+          inArray(projects.verification, reviewed),
+        ),
+      );
+  }
 }
