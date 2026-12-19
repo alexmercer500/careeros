@@ -18,7 +18,7 @@ const NAV_ITEMS = [
   { href: "/overview", label: "Overview", icon: House },
   { href: "/career", label: "My Career", icon: User },
   { href: "/resume-studio", label: "Resume Studio", icon: FileText },
-  { href: "/jobs", label: "Discover Jobs", icon: Search },
+  { href: "/jobs", label: "Jobs", icon: Search },
   { href: "/applications", label: "Applications", icon: Briefcase },
   { href: "/analytics", label: "Analytics", icon: ChartColumn },
   { href: "/integrations", label: "Integrations", icon: Plug },

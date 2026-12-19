@@ -1,7 +1,7 @@
 import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { buildApp, type AppHandle } from "../../apps/api/src/app";
+import { buildApp, type AppDependencies, type AppHandle } from "../../apps/api/src/app";
 import type { AppConfig } from "../../apps/api/src/config/env";
 import { loadEnv, TEST_DB } from "../database/helpers";
 
@@ -11,7 +11,10 @@ export interface ApiHarness extends AppHandle {
   close(): Promise<void>;
 }
 
-export async function createHarness(overrides: Partial<AppConfig> = {}): Promise<ApiHarness> {
+export async function createHarness(
+  overrides: Partial<AppConfig> = {},
+  dependencies: AppDependencies = {},
+): Promise<ApiHarness> {
   const env = loadEnv();
   const mailDir = await mkdtemp(join(tmpdir(), "careeros-api-mail-"));
 
@@ -30,7 +33,7 @@ export async function createHarness(overrides: Partial<AppConfig> = {}): Promise
     ...overrides,
   };
 
-  const handle = await buildApp(config);
+  const handle = await buildApp(config, dependencies);
   return {
     ...handle,
     async close() {

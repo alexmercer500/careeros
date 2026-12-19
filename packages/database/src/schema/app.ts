@@ -35,6 +35,7 @@ import {
   employmentType,
   integrationProvider,
   integrationStatus,
+  jobFeedProvider,
   jobSource,
   jobStatus,
   matchBand,
@@ -536,6 +537,30 @@ export const jobPreferences = pgTable(
 
 // =================================================================== jobs
 
+/** A company whose public careers feed is checked for new jobs. */
+export const jobFeeds = pgTable(
+  "job_feeds",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    workspaceId: uuid("workspace_id")
+      .notNull()
+      .references(() => workspaces.id, { onDelete: "cascade" }),
+    provider: jobFeedProvider("provider").notNull(),
+    boardToken: text("board_token").notNull(),
+    companyName: text("company_name").notNull(),
+    syncRequestedAt: timestamp("sync_requested_at", { withTimezone: true }),
+    lastAttemptAt: timestamp("last_attempt_at", { withTimezone: true }),
+    lastSyncedAt: timestamp("last_synced_at", { withTimezone: true }),
+    lastError: text("last_error"),
+    createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
+    ...timestamps,
+  },
+  (t) => [
+    uniqueIndex("job_feeds_board_key").on(t.workspaceId, t.provider, sql`lower(${t.boardToken})`),
+    unique("job_feeds_id_workspace_key").on(t.id, t.workspaceId),
+  ],
+);
+
 export const jobs = pgTable(
   "jobs",
   {
@@ -553,6 +578,7 @@ export const jobs = pgTable(
     source: jobSource("source").notNull(),
     sourceUrl: text("source_url"),
     externalId: text("external_id"),
+    feedId: uuid("feed_id"),
     locationText: text("location_text"),
     workMode: workMode("work_mode").notNull().default("unspecified"),
     employmentType: employmentType("employment_type").notNull().default("unspecified"),
@@ -565,7 +591,11 @@ export const jobs = pgTable(
     postedAt: timestamp("posted_at", { withTimezone: true }),
     discoveredAt: timestamp("discovered_at", { withTimezone: true }).notNull().defaultNow(),
     applicationDeadline: date("application_deadline"),
+    /** Technologies named in the posting, from the fixed list in packages/core. */
+    skillTags: text("skill_tags").array().notNull().default(sql`'{}'::text[]`),
     status: jobStatus("status").notNull().default("new"),
+    /** Set when the company's feed stops listing the job; independent of `status`. */
+    closedAt: timestamp("closed_at", { withTimezone: true }),
     duplicateOfJobId: uuid("duplicate_of_job_id"),
     rawPayload: jsonb("raw_payload").notNull().default(sql`'{}'::jsonb`),
     createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
@@ -574,6 +604,8 @@ export const jobs = pgTable(
   (t) => [
     index("jobs_discovered_idx").on(t.workspaceId, t.discoveredAt),
     index("jobs_status_idx").on(t.workspaceId, t.status),
+    index("jobs_feed_idx").on(t.feedId),
+    index("jobs_dedupe_idx").on(t.workspaceId, t.dedupeKey),
     uniqueIndex("jobs_external_ref_key")
       .on(t.workspaceId, t.source, t.externalId)
       .where(sql`${t.externalId} is not null`),
@@ -586,6 +618,11 @@ export const jobs = pgTable(
       columns: [t.careerProfileId, t.workspaceId],
       foreignColumns: [careerProfiles.id, careerProfiles.workspaceId],
     }).onDelete("cascade"),
+    foreignKey({
+      name: "jobs_feed_fk",
+      columns: [t.feedId, t.workspaceId],
+      foreignColumns: [jobFeeds.id, jobFeeds.workspaceId],
+    }).onDelete("set null"),
     foreignKey({
       name: "jobs_duplicate_fk",
       columns: [t.duplicateOfJobId, t.workspaceId],

@@ -8,6 +8,7 @@ import type {
   ProjectView,
   SkillView,
 } from "./career-types";
+import type { JobDetail, JobFeed, JobInbox, JobPreferences } from "./job-types";
 
 /**
  * Server-side API access.
@@ -98,4 +99,30 @@ export async function getCareerRecords(): Promise<CareerRecords> {
     ]);
 
   return { experiences, projects, skills, educations, certifications, achievements };
+}
+
+async function getJson<T>(path: string): Promise<T> {
+  const response = await apiFetch(path);
+  if (!response.ok) throw new Error(`${path} failed with ${response.status}`);
+  return (await response.json()) as T;
+}
+
+export function getJobInbox(query: URLSearchParams): Promise<JobInbox> {
+  return getJson<JobInbox>(`/api/v1/jobs?${query}`);
+}
+
+export async function getJobFeeds(): Promise<JobFeed[]> {
+  return (await getJson<{ feeds: JobFeed[] }>("/api/v1/job-feeds")).feeds;
+}
+
+export async function getJobPreferences(): Promise<JobPreferences> {
+  return (await getJson<{ preferences: JobPreferences }>("/api/v1/job-preferences")).preferences;
+}
+
+export async function getJobDetail(id: string): Promise<JobDetail | null> {
+  const path = `/api/v1/jobs/${encodeURIComponent(id)}`;
+  const response = await apiFetch(path);
+  if (response.status === 404) return null;
+  if (!response.ok) throw new Error(`${path} failed with ${response.status}`);
+  return ((await response.json()) as { job: JobDetail }).job;
 }

@@ -13,7 +13,7 @@ describe("schema foundation", () => {
     await pool.end();
   });
 
-  it("creates the full 35-table application schema plus Better Auth tables", async () => {
+  it("creates the full 36-table application schema plus Better Auth tables", async () => {
     const result = await pool.query<{ table_schema: string; n: number }>(
       `select table_schema, count(*)::int as n
        from information_schema.tables
@@ -22,7 +22,7 @@ describe("schema foundation", () => {
     );
 
     const counts = Object.fromEntries(result.rows.map((row) => [row.table_schema, row.n]));
-    expect(counts.public).toBe(35);
+    expect(counts.public).toBe(36);
     expect(counts.auth).toBe(4);
   });
 
@@ -64,7 +64,7 @@ describe("schema foundation", () => {
          and array_length(c.conkey, 1) > 1
        order by c.conname`,
     );
-    expect(setNull.rows).toHaveLength(9);
+    expect(setNull.rows).toHaveLength(10);
     expect(setNull.rows.filter((row) => row.clears_workspace)).toEqual([]);
   });
 
@@ -74,7 +74,7 @@ describe("schema foundation", () => {
        from pg_type t join pg_namespace n on n.oid = t.typnamespace
        where n.nspname = 'public' and t.typtype = 'e'`,
     );
-    expect(result.rows[0]?.n).toBe(25);
+    expect(result.rows[0]?.n).toBe(26);
   });
 
   it("uses char(3) for currency columns", async () => {

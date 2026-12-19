@@ -1,15 +1,20 @@
+import { Pool } from "pg";
 import { buildApp } from "./app";
 import { loadConfig } from "./config/env";
 import { startJobs, type JobsHandle } from "./jobs/boss";
 
 const config = loadConfig();
-const { app, pool } = await buildApp(config);
+const jobsPool = new Pool({ connectionString: config.databaseUrl, max: 3 });
 
+// RUN_JOBS=false means a separate worker runs the queue; this process still adds
+// to it. Without queue credentials, company checks run inside the request.
 let jobs: JobsHandle | null = null;
-if (config.runJobs) {
-  jobs = await startJobs(config, { pool });
-  app.log.info("pg-boss started in-process");
+if (config.runJobs || config.jobsDatabaseUrl) {
+  jobs = await startJobs(config, { pool: jobsPool, work: config.runJobs });
 }
+
+const { app } = await buildApp(config, { feedQueue: jobs?.feedQueue });
+app.log.info({ inProcess: config.runJobs, connected: jobs !== null }, "job queue ready");
 
 for (const signal of ["SIGINT", "SIGTERM"] as const) {
   process.on(signal, () => {
@@ -17,6 +22,7 @@ for (const signal of ["SIGINT", "SIGTERM"] as const) {
     Promise.resolve()
       .then(() => jobs?.stop())
       .then(() => app.close())
+      .then(() => jobsPool.end())
       .then(() => process.exit(0))
       .catch(() => process.exit(1));
   });

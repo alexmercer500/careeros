@@ -6,7 +6,9 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { Pool } from "pg";
 import type { Job, PgBoss } from "pg-boss";
 import { startJobs, QUEUES } from "../../apps/api/src/jobs/boss";
+import type { FeedQueue } from "../../apps/api/src/jobs/feed-queue";
 import type { AppConfig } from "../../apps/api/src/config/env";
+import { FakeBoards } from "../api/job-fixtures";
 import {
   appPool,
   loadEnv,
@@ -34,11 +36,13 @@ describe("pg-boss job runtime", () => {
   let owner: Pool;
   let app: Pool;
   let boss: PgBoss;
+  let feedQueue: FeedQueue;
   let stop: () => Promise<void>;
   let alice: SeededAccount;
   let bob: SeededAccount;
 
   const env = loadEnv();
+  const boards = new FakeBoards();
   const singletonQueue = "test.singleton";
   const retryQueue = "test.retry";
 
@@ -64,7 +68,8 @@ describe("pg-boss job runtime", () => {
       logLevel: "silent",
     };
 
-    const handle = await startJobs(config, { pool: app });
+    const handle = await startJobs(config, { pool: app, fetchImpl: boards.fetch });
+    feedQueue = handle.feedQueue;
     boss = handle.boss;
     stop = handle.stop;
 
@@ -106,6 +111,34 @@ describe("pg-boss job runtime", () => {
     });
 
     expect(found).toBe(true);
+  });
+
+  it("checks a followed company, then stops once it is unfollowed", async () => {
+    boards.boards = { acme: [{ id: "q1", title: "Frontend Engineer" }] };
+    const feed = await owner.query<{ id: string }>(
+      `insert into job_feeds (workspace_id, provider, board_token, company_name)
+       values ($1, 'lever', 'acme', 'Acme') returning id`,
+      [alice.workspaceId],
+    );
+    const feedId = feed.rows[0]!.id;
+    const target = { userId: alice.userId, workspaceId: alice.workspaceId, feedId };
+    const scheduled = async () =>
+      (await boss.getSchedules(QUEUES.jobFeedSync)).find((row) => row.key === feedId);
+
+    await feedQueue.schedule(target);
+    expect(await scheduled()).toMatchObject({ data: target, options: { missed: "once" } });
+
+    await feedQueue.requestSync(target);
+    expect(
+      await waitFor(async () => {
+        const stored = await owner.query("select 1 from jobs where feed_id = $1", [feedId]);
+        return stored.rowCount === 1;
+      }),
+    ).toBe(true);
+
+    await owner.query("delete from job_feeds where id = $1", [feedId]);
+    await feedQueue.requestSync(target);
+    expect(await waitFor(async () => (await scheduled()) === undefined)).toBe(true);
   });
 
   it("cannot write outside the job's tenant, because RLS blocks it", async () => {

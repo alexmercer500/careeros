@@ -113,6 +113,7 @@ explicit verification state. Parsing never writes a fact without consent. Integr
 |---|---|---|---|
 | F3-01 | Jobs CRUD + list/filter/sort/search UI | Phase 2 | Filters combine correctly; pagination cursor-based |
 | F3-02 | Import by pasted description | F3-01 | Job saved with `source='manual'`, hash computed |
+| F3-01a | Follow companies through public job feeds, checked daily | F3-01 | Only fixed feed hosts are called; a failed check never closes a job |
 | F3-03 | Import by URL with SSRF guard (https only, private-range block, redirect re-check) | F3-01 | `169.254.169.254`, `file://`, and localhost redirects rejected; 15 s / 5 MB caps |
 | F3-04 | Import by file upload | F3-01 | PDF/DOCX/TXT accepted; oversized rejected |
 | F3-05 | Import from a pasted job-alert email body | F3-02 | Multiple jobs in one alert create separate records |
@@ -127,6 +128,9 @@ explicit verification state. Parsing never writes a fact without consent. Integr
 | F3-14 | Configurable weights (admin-level setting) | F3-09 | Changing weights requires a new `weights_version`; old assessments keep theirs |
 | F3-15 | Matching test suite | F3-09…F3-12 | Correct score, hard-mismatch detection, missing skills, reproducibility |
 | F3-16 | `docs/DATA_FLOW.md`: every agent and the fields it transmits | F3-07, F3-11 | Reviewed and approved alongside the gateway decision |
+
+**Built so far:** F3-01 (numbered pages instead of a cursor), F3-01a, F3-02, and F3-06 by exact company, title
+and city rather than trigram similarity. See the implementation log.
 
 **Phase 3 exit gate:** a job pasted from LinkedIn can be extracted, scored, and explained; the same
 job never duplicates; a hard requirement mismatch is impossible to hide.

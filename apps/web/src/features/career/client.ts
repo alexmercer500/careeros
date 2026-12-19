@@ -3,24 +3,31 @@ export interface ApiIssue {
   message: string;
 }
 
-export interface SubmitResult {
+export interface SubmitResult<T = unknown> {
   ok: boolean;
+  /** The response body of a successful request that returned one. */
+  data?: T;
   message?: string;
   issues?: ApiIssue[];
 }
 
 /** Same-origin JSON helper. The browser sends Origin on non-GET requests. */
-export async function submitJson(
-  method: "POST" | "PATCH" | "DELETE",
+export async function submitJson<T = unknown>(
+  method: "POST" | "PUT" | "PATCH" | "DELETE",
   path: string,
   body?: unknown,
-): Promise<SubmitResult> {
-  const response = await fetch(path, {
-    method,
-    ...(body === undefined
-      ? {}
-      : { headers: { "content-type": "application/json" }, body: JSON.stringify(body) }),
-  });
+): Promise<SubmitResult<T>> {
+  let response: Response;
+  try {
+    response = await fetch(path, {
+      method,
+      ...(body === undefined
+        ? {}
+        : { headers: { "content-type": "application/json" }, body: JSON.stringify(body) }),
+    });
+  } catch {
+    return { ok: false, message: "CareerOS could not be reached. Check that it is running." };
+  }
 
   if (response.status === 204) return { ok: true };
 
@@ -36,7 +43,7 @@ export async function submitJson(
     };
   }
 
-  return { ok: true };
+  return { ok: true, data: payload as T };
 }
 
 export function fieldError(issues: ApiIssue[] | undefined, field: string): string | undefined {

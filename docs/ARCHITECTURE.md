@@ -406,7 +406,7 @@ input → context assembly (typed facts only) → prompt (versioned) → provide
 | ADR-012 | pnpm + Turborepo monorepo; domain logic in `packages/core` | Proposed |
 | ADR-013 | Private Storage buckets partitioned by `workspace_id/...` | Proposed |
 | ADR-014 | Immutability (assessments, events, submitted documents) enforced by DB triggers, not convention | Proposed |
-| ADR-015 | No job-board scraping; manual, URL, file, and alert import only for MVP | Proposed |
+| ADR-015 | No job-board scraping. Jobs come from pasted text and from the public feeds companies publish through Greenhouse, Lever, Ashby and SmartRecruiters | Accepted |
 
 ---
 

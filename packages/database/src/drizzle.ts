@@ -4,6 +4,7 @@ import * as schema from "./schema";
 
 export * from "./repositories/drizzle/identity";
 export * from "./repositories/drizzle/career";
+export * from "./repositories/drizzle/jobs";
 
 export type Database = NodePgDatabase<typeof schema>;
 

@@ -14,10 +14,14 @@ import { registerCertificationRoutes } from "./routes/certifications";
 import { registerEducationRoutes } from "./routes/educations";
 import { registerExperienceRoutes } from "./routes/experiences";
 import { registerHealthRoutes } from "./routes/health";
+import { registerJobFeedRoutes } from "./routes/job-feeds";
+import { registerJobRoutes } from "./routes/jobs";
 import { registerProfileRoutes } from "./routes/profile";
 import { registerProjectRoutes } from "./routes/projects";
 import { registerSessionRoutes } from "./routes/session";
 import { registerSkillRoutes } from "./routes/skills";
+import type { FetchLike } from "./job-sources/http";
+import { inlineFeedQueue, type FeedQueue } from "./jobs/feed-queue";
 
 export interface AppHandle {
   app: FastifyInstance;
@@ -25,11 +29,21 @@ export interface AppHandle {
   pool: Pool;
 }
 
+export interface AppDependencies {
+  /** Defaults to running each check inside the request, without a queue. */
+  feedQueue?: FeedQueue;
+  /** Reaches the public job boards; replaced in tests. */
+  fetchImpl?: FetchLike;
+}
+
 /**
  * Builds the API in isolation from process concerns, so tests can `inject`
  * requests and point at a disposable database.
  */
-export async function buildApp(config: AppConfig): Promise<AppHandle> {
+export async function buildApp(
+  config: AppConfig,
+  dependencies: AppDependencies = {},
+): Promise<AppHandle> {
   const isTest = config.nodeEnv === "test";
 
   const app = Fastify({
@@ -55,6 +69,8 @@ export async function buildApp(config: AppConfig): Promise<AppHandle> {
   const db = createDb(pool);
   const mailbox = new FileMailbox(config.mailDir);
   const auth = createAuth({ db, pool, mailbox, config });
+  const fetchImpl = dependencies.fetchImpl ?? fetch;
+  const feedQueue = dependencies.feedQueue ?? inlineFeedQueue(pool, fetchImpl);
 
   app.addHook("onClose", async () => {
     await pool.end();
@@ -77,6 +93,8 @@ export async function buildApp(config: AppConfig): Promise<AppHandle> {
   registerEducationRoutes(app, pool, auth);
   registerCertificationRoutes(app, pool, auth);
   registerAchievementRoutes(app, pool, auth);
+  registerJobFeedRoutes(app, pool, auth, { feedQueue, fetchImpl });
+  registerJobRoutes(app, pool, auth);
 
   app.setNotFoundHandler(async (request, reply) => {
     return reply.status(404).send({

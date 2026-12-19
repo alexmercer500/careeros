@@ -5,9 +5,57 @@ after any notable change, per Part 13 of the master specification.
 
 ---
 
+## 2026-12-19 — Phase 3, part 1: Job inbox
+
+**Status:** Complete.
+
+Follow companies, collect their jobs daily, add others by pasting, and sort them. No AI is used.
+
+**Sources.** Only public job feeds that companies publish through Greenhouse, Lever, Ashby and
+SmartRecruiters. They need no login. LinkedIn and Naukri are not read: their jobs are pasted by the
+user (ADR-015).
+
+**How it works**
+
+- `packages/core/src/jobs/` holds the rules: role, location and experience matching, skill tags from
+  a fixed list, duplicate keys, and HTML reduced to plain text. Descriptions are only shown as text.
+- `apps/api/src/job-sources/` reads the boards: fixed hosts, no redirects, 60 s and 40 MB limits.
+- `apps/api/src/services/job-sync.ts` stores changes. A failed or short reply never closes a job.
+- Each followed company has a daily pg-boss schedule (about 06:30 IST). If the app was off, one check
+  is made up at the next start. `RUN_JOBS=false` now means a separate worker runs the queue.
+- Status (`new`, `shortlisted`, `archived`) is the user's; `closed_at` is set when a company stops
+  listing a job. Neither changes the other.
+- The same company, title and city on another site is flagged as a repeat and hidden while the
+  original is open. Two openings on one board are never merged.
+- Unfollowing removes that company's untouched jobs. Shortlisted, dismissed, pasted and applied-to
+  jobs stay.
+- Jobs asking for over one year more experience than the profile has are left out of Matches.
+
+**Database:** migration `0004_job_feeds` (new `job_feeds` table with RLS, four columns on `jobs`, two
+new sources), applied to `careeros` and `careeros_test`.
+
+**Found while testing.** Listing jobs took 20 s right after a large company was added, because jobs
+were joined to themselves and the access policy ran for every pair. They are now read once and
+combined in code, with a speed test. Job links are no longer preloaded, which used up the API limit.
+
+**Tests:** `pnpm check` passes with 223 tests (63 new). Also run against live boards (Stripe, Meesho,
+Freshworks) in a browser on `careeros_test`, and the daily check was forced twice: once on time, and
+once due while the app was off.
+
+**Limits**
+
+- Companies on Workday, Darwinbox, Keka or their own site cannot be followed; paste those jobs.
+- Skills and experience are read by pattern, so unusual wording can be missed.
+- SmartRecruiters needs one request per new job, so at most 300 are read per run; the rest follow in
+  the next run.
+- The inbox loads all job summaries and filters in the API. Fine for thousands of jobs, not for
+  hundreds of thousands.
+
+---
+
 ## 2026-12-19 — Fix: deleting linked records, and edit forms showing the wrong record
 
-**Status:** Complete, not committed.
+**Status:** Complete, committed in `cdf1b16`.
 
 1. **Deleting a job or project with linked records returned 500.** Nine composite foreign keys used a
    plain `ON DELETE SET NULL`, which also nulled the `NOT NULL` `workspace_id`. Migration
@@ -31,7 +79,7 @@ position that has assessments. Nothing deletes positions yet; decide this with t
 
 ## 2026-12-19 — Fix: edits bypassed verification
 
-**Status:** Complete, not committed.
+**Status:** Complete, committed in `cdf1b16`.
 
 **Problem.** A record could be created as `verified`, and editing a verified record kept its status.
 An achievement approved at 30% could be changed to 95% and stay verified and approved for resumes.

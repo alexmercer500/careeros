@@ -2,7 +2,7 @@
 
 Personal-first, SaaS-ready AI career management platform.
 
-**Current state:** Phase 1 complete (authenticated, multi-tenant foundation with career profile CRUD),
+**Current state:** career profile, verified career records and a job inbox that follows company job feeds,
 running on a **local-first, self-hosted architecture** — Next.js for the UI, Fastify for the API,
 PostgreSQL in Docker, Better Auth, and pg-boss for background jobs. No Supabase, no Redis, no cloud
 service in the runtime path.
@@ -120,6 +120,6 @@ Laws of the codebase, enforced by ESLint where possible:
 
 ## Not built yet
 
-Everything in `docs/ROADMAP.md` after Phase 1: employment records, resume parsing, job import and
-matching, document generation, tracker, Gmail, automation, analytics. The database schema for those
+Resume parsing, AI requirement extraction and match scoring, document generation, tracker, Gmail,
+automation and analytics. See `docs/ROADMAP.md`. The database schema for those
 phases already exists; each phase adds the behaviour and its migration delta.

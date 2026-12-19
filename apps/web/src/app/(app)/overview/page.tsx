@@ -7,8 +7,9 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 
 const MODULES = [
   { name: "Career profile", phase: "Phase 1", status: "available" },
-  { name: "Employment, projects and achievements", phase: "Phase 2", status: "planned" },
-  { name: "Job import and matching", phase: "Phase 3", status: "planned" },
+  { name: "Employment, projects and achievements", phase: "Phase 2", status: "available" },
+  { name: "Job inbox", phase: "Phase 3", status: "available" },
+  { name: "Match scoring against requirements", phase: "Phase 3", status: "planned" },
   { name: "Resume generation and tracker", phase: "Phase 4", status: "planned" },
   { name: "Gmail and automation", phase: "Phase 5", status: "planned" },
   { name: "Analytics", phase: "Phase 6", status: "planned" },
@@ -53,7 +54,7 @@ export default async function OverviewPage() {
         <CardHeader>
           <CardTitle>Profile readiness</CardTitle>
           <CardDescription>
-            Completeness reflects filled fields only. Verification of facts happens in Phase 2.
+            Completeness reflects filled fields only. Facts are verified in My Career.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
@@ -98,7 +99,7 @@ export default async function OverviewPage() {
         <CardHeader>
           <CardTitle>Module status</CardTitle>
           <CardDescription>
-            Only the career profile is functional today. Everything else is a marked placeholder.
+            Planned modules are marked placeholders for now.
           </CardDescription>
         </CardHeader>
         <CardContent>

@@ -41,11 +41,19 @@ export const jobSource = pgEnum("job_source", [
   "workday",
   "greenhouse",
   "lever",
+  "ashby",
+  "smartrecruiters",
   "manual",
   "url_import",
   "file_upload",
   "email_alert",
   "other",
+]);
+export const jobFeedProvider = pgEnum("job_feed_provider", [
+  "greenhouse",
+  "lever",
+  "ashby",
+  "smartrecruiters",
 ]);
 export const jobStatus = pgEnum("job_status", [
   "new",
